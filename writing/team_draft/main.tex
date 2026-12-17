@@ -442,14 +442,14 @@ The trade-off is practical: because each group uses a smaller calibration sample
 \subsection{Choice of Nonconformity Score Functions}
 \label{sec:score_functions}
 
-As noted in Section~2.1, Theorem~1 holds for any fixed score function $s(x, y)$, but the choice of score function directly affects both the absence of ties (needed for the upper bound) and the average size $|C(X_{\mathrm{test}})|$ of the resulting prediction sets. In our experiments on multiple-choice questions with $K_i \leq 10$ valid options (where unused option letters are masked prior to probability normalization), we compare four score functions:
+As noted in Section~2.1, Theorem~1 holds for any fixed score function $s(x, y)$, but the choice of score function directly affects both the absence of ties (needed for the upper bound) and the average size $|C(X_{\mathrm{test}})|$ of the resulting prediction sets. In our experiments on multiple-choice questions with $K_i \leq 10$ valid options, we compare four score functions:
 
 \begin{enumerate}
   \item \textbf{Least Ambiguous Set-Valued Classifier (LAC).} This is the basic score introduced in Section~2.1~\cite{sadinle2019least}:
   \[
     s_{\mathrm{LAC}}(x, y) = 1 - \hat f(x)_y.
   \]
-  In reasoning LLMs, post-reasoning probabilities can become extremely small on incorrect options (below $10^{-9}$), where $1 - \hat f(x)_y$ can lose numerical precision in floating-point arithmetic. In our implementation, we therefore use the strictly monotone equivalent form $s_{\mathrm{NLL}}(x, y) = -\log \hat f(x)_y$, which yields identical prediction sets while preserving exact rank order deep into the probability tail.
+  In reasoning LLMs, post-reasoning probabilities can become extremely small (below $10^{-9}$, including for the true class when the model is confidently wrong), where $1 - \hat f(x)_y$ lies very close to $1$. In our implementation, we therefore use the strictly monotone equivalent form $s_{\mathrm{NLL}}(x, y) = -\log \hat f(x)_y$, which yields identical prediction sets while preserving exact rank order deep into the probability tail.
 
   \item \textbf{Adaptive Prediction Sets (APS).} Rather than looking only at the probability of class $y$, APS sorts the predicted class probabilities in descending order, $\hat f(x)_{(1)} \geq \hat f(x)_{(2)} \geq \cdots \geq \hat f(x)_{(K_i)}$, and accumulates probability mass down to the rank $r(y)$ of class $y$~\cite{romano2020classification}:
   \[
@@ -473,8 +473,84 @@ As noted in Section~2.1, Theorem~1 holds for any fixed score function $s(x, y)$,
     \qquad
     s_{\mathrm{marg}}(x, y) = -\log \hat f_{\mathrm{marg}}(x)_y.
   \]
-  Intuitively, averaging continuous probabilities across multiple reasoning paths captures uncertainty across different chains of thought while keeping the score continuous and free of discrete ties. Importantly, this score still satisfies Theorem~1 without approximation: as long as every calibration and test prompt draws its $M$ reasoning traces independently under the exact same fixed decoding policy, token budget and closing rule, the augmented observations $\bigl(X_i, Z_i^{(1)}, \ldots, Z_i^{(M)}, Y_i\bigr)$ remain exchangeable, and hence the resulting marginalized scores remain exchangeable as well.
+  Intuitively, averaging continuous probabilities across multiple reasoning paths captures uncertainty across different chains of thought while keeping the score continuous and free of discrete ties.
 \end{enumerate}
+
+Note that both multi-rollout scores (Hard $M$-Rollout Voting and Marginalized Softmax) satisfy Theorem~1 without approximation: as long as every calibration and test prompt draws its $M$ reasoning traces independently under the same fixed decoding policy, token budget and closing rule, the augmented observations $\bigl(X_i, Z_i^{(1)}, \ldots, Z_i^{(M)}, Y_i\bigr)$ remain exchangeable, and hence the resulting scores remain exchangeable as well.
+
+\clearpage
+\section{Experimental Setup}
+\label{sec:setup}
+
+\subsection{Models and Reasoning Budgets}
+\label{sec:models}
+
+To compare parameter scaling directly against test-time reasoning scaling within a single architecture, we evaluate four open-weight models from the Qwen3.5 family~\cite{qwen35}: \texttt{Qwen/Qwen3.5-0.8B}, \texttt{Qwen/Qwen3.5-4B}, \texttt{Qwen/Qwen3.5-9B} and \texttt{Qwen/Qwen3.5-27B}. All four models support both a standard non-thinking mode, in which the model answers directly without intermediate steps, and a thinking mode, in which the model generates an explicit chain-of-thought enclosed inside \texttt{<think>...</think>} tags before producing its final answer.
+
+We evaluate each model across six reasoning token budgets,
+\[
+B \in \{0, 256, 512, 1024, 2048, 4096\}.
+\]
+At $B = 0$ (thinking mode disabled), the model's next-token distribution over the answer options is deterministic, so a single forward pass ($M = 1$) suffices for each question. In thinking mode, we generate independent reasoning trajectories up to $B_{\max} = 4{,}096$ tokens in \texttt{bfloat16} precision using fixed sampling parameters ($T = 0.6$, $\mathrm{top\_p} = 0.95$ and $\mathrm{top\_k} = 20$). We sample $M = 16$ independent rollouts per question for our primary mid-size model (\texttt{Qwen3.5-9B}), which allows us to study how conformal set sizes behave as $M$ varies across $\{1, 2, 4, 8, 16\}$, and $M = 8$ rollouts per question for the remaining three scales (\texttt{0.8B}, \texttt{4B} and \texttt{27B}).
+
+To compare intermediate reasoning budgets cleanly on the same underlying traces, we obtain the budgets $B \in \{256, 512, 1024, 2048\}$ directly from the generated $4{,}096$-token trajectories. Specifically, if a trace finishes naturally in fewer than $B$ tokens, it is kept unchanged; otherwise, it is truncated at its first $B$ thinking tokens and scored using the fixed closing procedure described in Section~\ref{sec:extraction}.
+
+\subsection{Datasets and Split Design}
+\label{sec:datasets}
+
+We conduct our evaluation on challenging multiple-choice questions in English and Armenian drawn from two aligned benchmarks:
+\begin{enumerate}
+  \item \textbf{MMLU-Pro (English)}~\cite{wang2024mmlupro}: a multi-disciplinary benchmark spanning 14 academic fields---biology, business, chemistry, computer science, economics, engineering, health, history, law, mathematics, philosophy, physics, psychology and other---with up to $10$ answer options per question ($K_i \in \{3, \ldots, 10\}$, averaging $9.44$ valid options). Compared to traditional four-choice benchmarks, the larger option space gives conformal prediction sets meaningful room to reflect gradations of uncertainty.
+
+  \item \textbf{ArmBench-LLM (Armenian)}~\cite{metricailab2025armbenchllm}: the Armenian counterpart of MMLU-Pro, distributed as \nolinkurl{Metric-AI/mmlu-pro-hy-test}, consisting of $994$ multiple-choice questions across the same $14$ academic disciplines (averaging $9.48$ valid options).
+\end{enumerate}
+
+To support balanced subgroup calibration, cross-lingual distribution-shift tests and controlled English--Armenian comparisons without data leakage, we organize the questions into two non-overlapping English pools and one Armenian pool, totaling $3{,}794$ English items and $994$ Armenian items:
+\begin{itemize}
+  \item \textbf{Balanced English pool ($N = 2{,}800$):} exactly $200$ questions from each of the $14$ academic disciplines. Splitting this pool equally into calibration and test sets gives $n_g = 100$ calibration questions per discipline for Mondrian conformal prediction.
+  \item \textbf{Matched English--Armenian parallel pool ($N = 994$ pairs):} all $994$ Armenian questions paired one-to-one with their exact English counterparts, sharing identical question identifiers, academic disciplines, option counts $K_i$ and ground-truth labels $Y_i$. Evaluating both languages on the exact same questions isolates language effects from differences in topic mix or question difficulty.
+\end{itemize}
+
+Crucially, the $2{,}800$-item balanced English pool has zero question overlap with the $994$ Armenian items. Thus, when we calibrate a threshold on English questions and evaluate it on Armenian questions under language shift, no question appears in both calibration and test sets. Note also that while most disciplines in the $994$-item Armenian pool contain between $42$ and $112$ items, two disciplines---history ($n = 29$) and computer science ($n = 33$)---have smaller sample sizes and therefore carry wider finite-sample uncertainty when inspected individually.
+
+\subsection{Probability Extraction and Diagnostics}
+\label{sec:extraction}
+
+Applying the score functions of Section~\ref{sec:score_functions} requires a well-defined probability vector $\hat f(x)$ over the $K_i$ valid answer choices for every question, rollout and budget. We obtain these probabilities via forced-prefix next-token extraction: once a reasoning trace ends with \texttt{</think>}, we append the fixed prompt cue \texttt{"Answer:"} and extract the model's next-token log-probabilities for the ten option letters (\texttt{A} through \texttt{J}).
+
+When a reasoning trace finishes naturally before the budget cap $B$, we extract the answer probabilities directly after its closing \texttt{</think>} tag. When a trace reaches $B$ tokens without finishing, we truncate it at $B$ tokens and insert a fixed soft-closing cue (\emph{``Time is up.\ Based on my reasoning so far, I will give the best answer now.''}) followed by \texttt{</think>} and \texttt{"Answer:"}. Because this closing rule is fixed in advance and applied identically to every calibration and test prompt, the exchangeability required by Theorem~1 is preserved. Finally, because questions vary in option count ($K_i \leq 10$), we restrict the probability distribution to the $K_i$ valid answer choices before normalizing and work directly with log-probabilities rather than raw probabilities.
+
+Before running conformal calibration, we verify the quality of the extracted probabilities with two diagnostic checks across all eight model--language combinations (Table~\ref{tab:health_audit}):
+\begin{enumerate}
+  \item \textbf{Option probability mass:} the total raw next-token probability assigned to the valid option tokens before renormalization. Across all models and both languages at $B = 4{,}096$, the median option mass lies between $0.9927$ and $1.0000$, confirming that virtually all probability mass falls on valid answer choices.
+  \item \textbf{Forced-prefix vs.\ free-form agreement:} the fraction of traces for which the highest-probability option under forced-prefix extraction matches the answer parsed from the model's unconstrained free-form output after \texttt{</think>}. Agreement ranges from $94.3\%$ (\texttt{Qwen3.5-0.8B} on Armenian) to $99.8\%$ (\texttt{Qwen3.5-9B} and \texttt{Qwen3.5-27B}), confirming that the extracted probabilities faithfully represent the model's actual predictions.
+\end{enumerate}
+
+Table~\ref{tab:health_audit} also reports average thinking length, the fraction of traces hitting the $4{,}096$-token cap and the minimum observed true-class log-probability $\min_i \log \hat f(X_i)_{Y_i}$ at $B = 4{,}096$. Two patterns are already visible at this diagnostic stage. First, Armenian prompts consistently consume more reasoning tokens and hit the $4{,}096$-token cap more frequently than English prompts at every model scale. Second, the minimum true-class log-probability reaches $-20.3$ (corresponding to $\hat f \approx 1.5 \times 10^{-9}$) on \texttt{Qwen3.5-27B}, underscoring why scoring in log-space via $s_{\mathrm{NLL}}$ and $s_{\mathrm{marg}}$ is preferable to working with $1 - \hat f(x)_y$ in raw probability space.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+\textbf{Model} & \textbf{Lang.} & $N$ & $M$ & \textbf{Med.\ mass} & \textbf{FF agree.} & \textbf{Mean tok.} & \textbf{Cap ($4{,}096$)} & $\min \log \hat f_y$ \\
+\midrule
+\texttt{Qwen3.5-0.8B} & EN & 3,794 & 8  & 0.99743 & 96.4\% & 3,665 & 71.6\% & $-15.6$ \\
+\texttt{Qwen3.5-0.8B} & HY &   994 & 8  & 0.99270 & 94.3\% & 4,009 & 89.8\% & $-13.6$ \\
+\texttt{Qwen3.5-4B}   & EN & 3,794 & 8  & 0.99999 & 98.9\% & 2,699 & 39.6\% & $-18.6$ \\
+\texttt{Qwen3.5-4B}   & HY &   994 & 8  & 0.99993 & 99.1\% & 3,089 & 50.9\% & $-17.2$ \\
+\texttt{Qwen3.5-9B}   & EN & 3,794 & 16 & 0.99996 & 99.8\% & 2,507 & 33.8\% & $-17.1$ \\
+\texttt{Qwen3.5-9B}   & HY &   994 & 16 & 0.99997 & 99.7\% & 2,984 & 45.2\% & $-17.5$ \\
+\texttt{Qwen3.5-27B}  & EN & 3,794 & 8  & 0.99999 & 99.6\% & 2,326 & 29.0\% & $-20.3$ \\
+\texttt{Qwen3.5-27B}  & HY &   994 & 8  & 1.00000 & 99.8\% & 2,522 & 30.9\% & $-18.8$ \\
+\bottomrule
+\end{tabular}
+\caption{Probability extraction and generation diagnostics across all eight model--language splits at reasoning budget $B = 4{,}096$. ``Med.\ mass'' denotes the median total raw probability assigned to valid option tokens prior to renormalization; ``FF agree.'' denotes argmax agreement between forced-prefix logits and free-form parsed answers.}
+\label{tab:health_audit}
+\end{table}
+
+Unless stated otherwise, all conformal prediction experiments in the next section use miscoverage level $\alpha = 0.10$ (corresponding to a $90\%$ target coverage level), with additional checks at $\alpha \in \{0.05, 0.20\}$. To separate model behavior from the randomness of a single calibration split, empirical coverage and average set size are averaged over repeated random calibration--test splits (or $10$-fold out-of-fold splits for paired English--Armenian comparisons).
 
 \clearpage
 \printbibliography[heading=bibintoc,title={References}]
