@@ -30,8 +30,9 @@ import numpy as np
 import pyarrow.parquet as pq
 from scipy import stats
 
-PROJECT_ROOT = Path("/mnt/weka/amkrtchyan/workspace/projects/conformal-reasoning-llm")
-sys.path.insert(0, str(PROJECT_ROOT / "src"))
+REPO_ROOT = Path(__file__).resolve().parent.parent
+ANALYSIS_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(ANALYSIS_DIR))
 
 from conformal import (  # noqa: E402
     evaluate_naive_thresholding,
@@ -48,9 +49,9 @@ from conformal import (  # noqa: E402
     split_cp_quantile,
 )
 
-PARQUET_DIR = PROJECT_ROOT / "results" / "parquets"
-MANIFEST_PATH = PROJECT_ROOT / "data" / "splits_manifest.json"
-REPORT_DIR = PROJECT_ROOT / "report"
+PARQUET_DIR = REPO_ROOT / "data" / "parquets"
+MANIFEST_PATH = REPO_ROOT / "data" / "splits_manifest.json"
+REPORT_DIR = ANALYSIS_DIR
 
 MODELS = [
     {"key": "0.8B", "tag": "Qwen3p5-0p8B", "hf_id": "Qwen/Qwen3.5-0.8B", "params_b": 0.8, "M": 8},

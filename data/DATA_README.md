@@ -127,3 +127,29 @@ errata_ids = set(manifest["paired_en_hy_reconciliation"]["upstream_label_errata_
 ```
 
 For full Split CP, Mondrian CP, randomized APS, tie-broken voting, and underflow-safe log-space scoring helpers, import directly from [`analysis/conformal.py`](../analysis/conformal.py).
+
+---
+
+## 6. Underlying Question Datasets (`data/splits/`)
+
+In addition to the 8 inference Parquets in `data/parquets/`, `data/splits/` includes the exact frozen JSONL question files fed into `vLLM` (with full question text, all option strings, ground-truth labels, and disciplines):
+
+| File (`data/splits/`) | Items | Role | Size |
+| :--- | :---: | :--- | :---: |
+| `mmlu_pro_en_dev50.jsonl` | 50 | Prompt & tokenizer development slice (**permanently excluded** from all Parquets and evaluations). | 47 KB |
+| `en_eval_nonpaired_2800.jsonl` | 2,800 | Balanced English evaluation pool (exact 200 items/discipline $\times$ 14 disciplines), 100% disjoint from Armenian. | 2.6 MB |
+| `en_paired_994.jsonl` | 994 | Exact option-aligned English counterparts of `hy_eval_994.jsonl` (11 option-permuted items reconciled; 2 errata IDs tagged via `upstream_label_errata`). | 921 KB |
+| `en_eval_combined_3794.jsonl` | 3,794 | Disjoint union `en_eval_nonpaired_2800` $\cup$ `en_paired_994` (evaluated in every `*_en.parquet`). | 3.5 MB |
+| `hy_eval_994.jsonl` | 994 | All 994 clean 10-choice Armenian MMLU-Pro items from `Metric-AI/mmlu-pro-hy-test` (evaluated in every `*_hy.parquet`). | 1.4 MB |
+
+### JSONL Record Schema
+Each line is a JSON object with:
+- `question_id` (`int`): Canonical join key matching `question_id` in all Parquets (exact 1-to-1 match between `en_paired_994.jsonl` and `hy_eval_994.jsonl`).
+- `item_id` (`str`), `dataset` (`str`), `language` (`"en"`/`"hy"`), `category` (`str`, MMLU-Pro discipline), `src` (`str`, original benchmark source).
+- `question` (`str`): Full question prompt text.
+- `options` (`list[str]`): Ordered list of $K_i \in [4, 10]$ answer choices.
+- `num_options` (`int`), `answer_index` (`int`, `0..num_options-1`), `answer_letter` (`"A".."J"`).
+- `split_role` (`str`, EN splits only) and `upstream_label_errata` (`bool`, `en_paired_994.jsonl` only).
+
+See [`analysis/ANALYSIS_README.md`](../analysis/ANALYSIS_README.md) for the exact mapping from these splits and Parquets to every table and figure in `conformal_reasoning_report.pdf`.
+

@@ -10,9 +10,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 from scipy import stats
 
-PROJECT_ROOT = Path("/mnt/weka/amkrtchyan/workspace/projects/conformal-reasoning-llm")
-REPORT_DIR = PROJECT_ROOT / "report"
-FIG_DIR = REPORT_DIR / "figures"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+REPORT_DIR = Path(__file__).resolve().parent
+FIG_DIR = REPO_ROOT / "writing" / "full_experimental_report" / "figures"
 
 # Colorblind-safe Okabe-Ito / publication palette
 PALETTE = {
