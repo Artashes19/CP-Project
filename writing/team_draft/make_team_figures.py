@@ -345,6 +345,162 @@ def make_fig4_scaling(data: dict) -> None:
     save_fig(fig, "fig4_scaling")
 
 
+def make_fig5_mondrian(data: dict) -> None:
+    """Fig 5: (a) 14-discipline coverage dumbbell (9B); (b) Completion-status coverage (27B)."""
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(10.2, 4.25), gridspec_kw={"width_ratios": [1.24, 1.0]}
+    )
+    fig.subplots_adjust(wspace=0.30)
+
+    # --- Panel (a): Horizontal dumbbell across 14 disciplines on 9B EN ---
+    per_g = data["exp4"]["disciplines_balanced_2800_b4096_alpha10"]["9B"]["marg_nll"]["per_group"]
+    order = sorted(per_g.keys(), key=lambda k: per_g[k]["global_cov"])
+    y = np.arange(len(order))
+
+    pretty = {
+        "computer science": "Computer sci.",
+        "biology": "Biology",
+        "business": "Business",
+        "chemistry": "Chemistry",
+        "economics": "Economics",
+        "engineering": "Engineering",
+        "health": "Health",
+        "history": "History",
+        "law": "Law",
+        "math": "Mathematics",
+        "other": "Other",
+        "philosophy": "Philosophy",
+        "physics": "Physics",
+        "psychology": "Psychology",
+    }
+
+    g_covs = [per_g[k]["global_cov"] * 100.0 for k in order]
+    m_covs = [per_g[k]["mondrian_cov"] * 100.0 for k in order]
+
+    ax1.axvline(90.0, color="#9CA3AF", linestyle=":", linewidth=1.0, zorder=1)
+
+    for i, (gc, mc) in enumerate(zip(g_covs, m_covs)):
+        ax1.plot([gc, mc], [i, i], color="#CBD5E1", linewidth=1.6, zorder=2)
+
+    ax1.scatter(g_covs, y, color=CORAL, s=44, edgecolor="white", linewidth=0.8,
+                label="Global split CP", zorder=4)
+    ax1.scatter(m_covs, y, color=NAVY, s=44, edgecolor="white", linewidth=0.8,
+                label="Mondrian CP", zorder=5)
+
+    # Clean non-overlapping labels on global dots
+    for i, gc in enumerate(g_covs):
+        if gc < 89.5:
+            ax1.text(gc - 0.85, i, f"{gc:.1f}%", va="center", ha="right",
+                     fontsize=7.6, color=CORAL, fontweight="bold")
+        elif gc >= 90.5:
+            ax1.text(gc + 0.85, i, f"{gc:.1f}%", va="center", ha="left",
+                     fontsize=7.6, color=CORAL, fontweight="bold")
+
+    ax1.set_yticks(y)
+    ax1.set_yticklabels([pretty.get(k, k.title()) for k in order], fontsize=8.4)
+    ax1.set_xlim(71.5, 104.0)
+    ax1.set_ylim(-0.7, len(order) - 0.3)
+    ax1.set_xlabel("Empirical coverage (%)")
+    ax1.set_title("(a) Discipline coverage (Qwen3.5-9B, English)", loc="left", pad=10)
+    ax1.legend(loc="lower right", borderaxespad=0.35, handletextpad=0.35, markerscale=0.95)
+    clean_axes(ax1, "x")
+
+    # --- Panel (b): Completion status coverage on 27B EN ---
+    c27 = data["exp4"]["completion_status_b4096_alpha10"]["27B"]["en"]["marg_mondrian_3group"]["per_group"]
+    strata = ["all_finished", "mixed_truncated", "all_truncated"]
+    s_labels = ["All finished\n($n = 2{,}154$)", "Mixed\n($n = 998$)", "All truncated\n($n = 642$)"]
+    x2 = np.arange(len(strata))
+    g2 = [c27[s]["global_cov"] * 100.0 for s in strata]
+    m2 = [c27[s]["mondrian_cov"] * 100.0 for s in strata]
+
+    ax2.axhline(90.0, color="#9CA3AF", linestyle=":", linewidth=1.0, zorder=1)
+    w = 0.34
+    ax2.bar(x2 - w / 2, g2, width=w, color=CORAL, alpha=0.90, label="Global split CP", zorder=3)
+    ax2.bar(x2 + w / 2, m2, width=w, color=NAVY, alpha=0.92, label="Mondrian CP", zorder=3)
+
+    for i, (gv, mv) in enumerate(zip(g2, m2)):
+        ax2.text(x2[i] - w / 2, gv + 0.65, f"{gv:.1f}%", ha="center", va="bottom",
+                 fontsize=8.2, color=CORAL, fontweight="bold")
+        ax2.text(x2[i] + w / 2, mv + 0.65, f"{mv:.1f}%", ha="center", va="bottom",
+                 fontsize=8.2, color=NAVY, fontweight="bold")
+
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels(s_labels, fontsize=8.4)
+    ax2.set_xlim(-0.55, 2.55)
+    ax2.set_ylim(72, 102.5)
+    ax2.set_ylabel("Empirical coverage (%)")
+    ax2.set_title("(b) Trace completion status (Qwen3.5-27B)", loc="left", pad=10)
+    ax2.legend(loc="upper right", borderaxespad=0.35, handlelength=1.2)
+    clean_axes(ax2, "y")
+
+    save_fig(fig, "fig5_mondrian")
+
+
+def make_fig6_contagion(data: dict) -> None:
+    """Fig 6: (a) Paired Armenian tax decomposition; (b) Core STEM tax before/after 2-group Mondrian."""
+    fig, (ax1, ax2) = plt.subplots(
+        1, 2, figsize=(10.2, 3.85), gridspec_kw={"width_ratios": [1.0, 1.0]}
+    )
+    fig.subplots_adjust(wspace=0.28)
+
+    models = ["4B", "9B", "27B"]
+    m_labels = ["Qwen3.5-4B", "Qwen3.5-9B", "Qwen3.5-27B"]
+    x = np.arange(len(models))
+    qc = data["quantile_contagion"]["by_model"]
+
+    # --- Panel (a): Stacked decomposition of paired Armenian tax ---
+    local_vals = [qc[m]["local_sharpness_shift"] for m in models]
+    contag_vals = [qc[m]["quantile_contagion"] for m in models]
+    total_vals = [qc[m]["total_tax"] for m in models]
+    pcts = [qc[m]["quantile_contagion_pct"] for m in models]
+
+    w1 = 0.48
+    ax1.bar(x, local_vals, width=w1, color=TEAL, alpha=0.92, label="Local sharpness shift", zorder=3)
+    ax1.bar(x, contag_vals, width=w1, bottom=local_vals, color=CORAL, alpha=0.90,
+            label="Global quantile contagion", zorder=3)
+
+    for i, (lv, cv, tv, pct) in enumerate(zip(local_vals, contag_vals, total_vals, pcts)):
+        ax1.text(x[i], tv + 0.04, f"+{tv:.2f} ({pct:.0f}%)", ha="center", va="bottom",
+                 fontsize=8.4, color=INK, fontweight="bold")
+        if cv >= 0.25:
+            ax1.text(x[i], lv + cv / 2, f"+{cv:.2f}", ha="center", va="center",
+                     fontsize=8.1, color="white", fontweight="bold")
+
+    ax1.set_xticks(x)
+    ax1.set_xticklabels(m_labels)
+    ax1.set_xlim(-0.55, 2.55)
+    ax1.set_ylim(0, 1.72)
+    ax1.set_ylabel("Paired set-size gap $\\bar\\Delta$ (options)")
+    ax1.set_title("(a) Decomposition of English\u2013Armenian gap", loc="left", pad=10)
+    ax1.legend(loc="upper right", borderaxespad=0.35, handlelength=1.2)
+    clean_axes(ax1, "y")
+
+    # --- Panel (b): Core STEM set-size gap before vs after 2-group Mondrian ---
+    glob_stem = [qc[m]["mondrian_2group"]["CoreSTEM"]["global_tax"] for m in models]
+    mond_stem = [qc[m]["mondrian_2group"]["CoreSTEM"]["mondrian_tax"] for m in models]
+
+    w2 = 0.34
+    ax2.bar(x - w2 / 2, glob_stem, width=w2, color=CORAL, alpha=0.90, label="Global split CP", zorder=3)
+    ax2.bar(x + w2 / 2, mond_stem, width=w2, color=NAVY, alpha=0.92, label="2-group Mondrian CP", zorder=3)
+
+    for i, (gv, mv) in enumerate(zip(glob_stem, mond_stem)):
+        ax2.text(x[i] - w2 / 2, gv + 0.025, f"+{gv:.2f}", ha="center", va="bottom",
+                 fontsize=8.3, color=CORAL, fontweight="bold")
+        ax2.text(x[i] + w2 / 2, mv + 0.025, f"+{mv:.2f}", ha="center", va="bottom",
+                 fontsize=8.3, color=NAVY, fontweight="bold")
+
+    ax2.set_xticks(x)
+    ax2.set_xticklabels(m_labels)
+    ax2.set_xlim(-0.55, 2.55)
+    ax2.set_ylim(0, 1.18)
+    ax2.set_ylabel("Core STEM set-size gap $\\bar\\Delta$ (options)")
+    ax2.set_title("(b) Core STEM gap: global vs. Mondrian ($n = 375$)", loc="left", pad=10)
+    ax2.legend(loc="upper right", borderaxespad=0.35, handlelength=1.2)
+    clean_axes(ax2, "y")
+
+    save_fig(fig, "fig6_contagion")
+
+
 def main() -> None:
     apply_editorial_style()
     with open(RESULTS_JSON, encoding="utf-8") as f:
@@ -353,6 +509,8 @@ def main() -> None:
     make_fig2_validity(data, cache)
     make_fig3_scores(data)
     make_fig4_scaling(data)
+    make_fig5_mondrian(data)
+    make_fig6_contagion(data)
 
 
 if __name__ == "__main__":
