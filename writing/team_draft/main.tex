@@ -412,7 +412,7 @@ Intuitively, this result tells us how the calibration sample size $n$ governs th
 \subsection{Marginal vs.\ Conditional Coverage and Mondrian Conformal Prediction}
 \label{sec:mondrian}
 
-Another important property of Theorem~1 is that it guarantees only \emph{marginal} coverage---that is, coverage averaged over the entire population of test inputs $X_{\mathrm{test}}$. It does not guarantee conditional coverage for every specific input $x$, nor for every subgroup of the data:
+Another important property of Theorem~1 is that it guarantees only \emph{marginal} coverage, that is, coverage averaged over the entire population of test inputs $X_{\mathrm{test}}$. It does not guarantee conditional coverage for every specific input $x$, nor for every subgroup of the data:
 \[
 \mathbb P\bigl(Y_{\mathrm{test}} \in C(X_{\mathrm{test}}) \mid X_{\mathrm{test}} = x\bigr)
 \quad\text{may be well below } 1-\alpha.
@@ -500,7 +500,7 @@ To compare intermediate reasoning budgets cleanly on the same underlying traces,
 
 We conduct our evaluation on challenging multiple-choice questions in English and Armenian drawn from two aligned benchmarks:
 \begin{enumerate}
-  \item \textbf{MMLU-Pro (English)}~\cite{wang2024mmlupro}: a multi-disciplinary benchmark spanning 14 academic fields---biology, business, chemistry, computer science, economics, engineering, health, history, law, mathematics, philosophy, physics, psychology and other---with up to $10$ answer options per question ($K_i \in \{3, \ldots, 10\}$, averaging $9.44$ valid options). Compared to traditional four-choice benchmarks, the larger option space gives conformal prediction sets meaningful room to reflect gradations of uncertainty.
+  \item \textbf{MMLU-Pro (English)}~\cite{wang2024mmlupro}: a multi-disciplinary benchmark spanning 14 academic fields (biology, business, chemistry, computer science, economics, engineering, health, history, law, mathematics, philosophy, physics, psychology and other) with up to $10$ answer options per question ($K_i \in \{3, \ldots, 10\}$, averaging $9.44$ valid options). Compared to traditional four-choice benchmarks, the larger option space gives conformal prediction sets meaningful room to reflect gradations of uncertainty.
 
   \item \textbf{ArmBench-LLM (Armenian)}~\cite{metricailab2025armbenchllm}: the Armenian counterpart of MMLU-Pro, distributed as \nolinkurl{Metric-AI/mmlu-pro-hy-test}, consisting of $994$ multiple-choice questions across the same $14$ academic disciplines (averaging $9.48$ valid options).
 \end{enumerate}
@@ -511,7 +511,7 @@ To support balanced subgroup calibration, cross-lingual distribution-shift tests
   \item \textbf{Matched English--Armenian parallel pool ($N = 994$ pairs):} all $994$ Armenian questions paired one-to-one with their exact English counterparts, sharing identical question identifiers, academic disciplines, option counts $K_i$ and ground-truth labels $Y_i$. Evaluating both languages on the exact same questions isolates language effects from differences in topic mix or question difficulty.
 \end{itemize}
 
-Crucially, the $2{,}800$-item balanced English pool has zero question overlap with the $994$ Armenian items. Thus, when we calibrate a threshold on English questions and evaluate it on Armenian questions under language shift, no question appears in both calibration and test sets. Note also that while most disciplines in the $994$-item Armenian pool contain between $42$ and $112$ items, two disciplines---history ($n = 29$) and computer science ($n = 33$)---have smaller sample sizes and therefore carry wider finite-sample uncertainty when inspected individually.
+Crucially, the $2{,}800$-item balanced English pool has zero question overlap with the $994$ Armenian items. Thus, when we calibrate a threshold on English questions and evaluate it on Armenian questions under language shift, no question appears in both calibration and test sets. Note also that while most disciplines in the $994$-item Armenian pool contain between $42$ and $112$ items, two disciplines (history with $n = 29$ and computer science with $n = 33$) have smaller sample sizes and therefore carry wider finite-sample uncertainty when inspected individually.
 
 \subsection{Probability Extraction and Diagnostics}
 \label{sec:extraction}
@@ -551,6 +551,123 @@ Table~\ref{tab:health_audit} also reports average thinking length, the fraction 
 \end{table}
 
 Unless stated otherwise, all conformal prediction experiments in the next section use miscoverage level $\alpha = 0.10$ (corresponding to a $90\%$ target coverage level), with additional checks at $\alpha \in \{0.05, 0.20\}$. To separate model behavior from the randomness of a single calibration split, empirical coverage and average set size are averaged over repeated random calibration--test splits (or $10$-fold out-of-fold splits for paired English--Armenian comparisons).
+
+\clearpage
+\section{Empirical Results}
+\label{sec:results}
+
+\subsection{Post-Reasoning Overconfidence and Finite-Sample Validity}
+\label{sec:exp1}
+
+We begin by examining the naive prediction-set construction motivated in Section~1.1: ranking the answer options by their estimated probabilities and including options until their cumulative probability reaches $1 - \alpha = 0.90$. Intuitively, one might expect a stronger model that reasons before answering and achieves much higher classification accuracy to produce more reliable naive prediction sets. In practice, the opposite occurs.
+
+Table~\ref{tab:naive_collapse} and Figure~\ref{fig:validity}(a) compare non-thinking mode ($B = 0$) with full thinking mode ($B = 4{,}096$) across all four Qwen3.5 scales on English MMLU-Pro. Enabling chain-of-thought reasoning raises single-pass accuracy substantially on every model, by $15$ to $27$ percentage points (for instance, from $55.8\%$ to $79.9\%$ on \texttt{Qwen3.5-9B}). Yet the empirical coverage of naive $90\%$ cumulative-probability sets \emph{decreases} on every single model: from $66.7\%$ to $55.5\%$ on \texttt{0.8B}, from $84.3\%$ to $80.5\%$ on \texttt{4B}, from $86.1\%$ to $83.7\%$ on \texttt{9B} and from $87.2\%$ to $86.5\%$ on \texttt{27B}.
+
+The reason becomes clear in the fourth column of Table~\ref{tab:naive_collapse}. After generating a long reasoning chain, the model places almost all probability mass on whichever option its chain-of-thought concluded, even when that reasoning contains an error. Across incorrect predictions, the fraction assigned probability above $0.99$ increases sharply once reasoning is enabled: from $1.6\%$ to $58.2\%$ on \texttt{Qwen3.5-9B} and from $6.4\%$ to $72.9\%$ on \texttt{Qwen3.5-27B}. Whenever an incorrect option receives probability above $0.90$, naive cumulative-probability thresholding stops at that single wrong class and misses the true label.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & \textbf{Accuracy} & \textbf{Naive 90\% cov.} & \textbf{Wrong with $\hat f > 0.99$} & \textbf{Split CP cov.} \\
+ & ($B = 0 \to 4{,}096$) & ($B = 0 \to 4{,}096$) & ($B = 0 \to 4{,}096$) & ($B = 4{,}096$) \\
+\midrule
+\texttt{Qwen3.5-0.8B} & $25.2\% \to 40.5\%$ & $66.7\% \to 55.5\%$ & $0.3\% \to 35.7\%$ & $90.0\%$ \\
+\texttt{Qwen3.5-4B}   & $50.3\% \to 77.0\%$ & $84.3\% \to 80.5\%$ & $2.4\% \to 64.5\%$ & $90.0\%$ \\
+\texttt{Qwen3.5-9B}   & $55.8\% \to 79.9\%$ & $86.1\% \to 83.7\%$ & $1.6\% \to 58.2\%$ & $90.0\%$ \\
+\texttt{Qwen3.5-27B}  & $67.7\% \to 84.8\%$ & $87.2\% \to 86.5\%$ & $6.4\% \to 72.9\%$ & $90.0\%$ \\
+\bottomrule
+\end{tabular}
+\caption{Effect of reasoning on single-pass accuracy, naive $90\%$ cumulative-probability coverage, wrong-answer overconfidence ($\hat f > 0.99$) and split conformal coverage (English MMLU-Pro, $N = 3{,}794$, $\alpha = 0.10$).}
+\label{tab:naive_collapse}
+\end{table}
+
+In contrast, split conformal prediction achieves the guaranteed $90\%$ coverage across every model and every reasoning budget regardless of post-reasoning overconfidence (Figure~\ref{fig:validity}(a)). To verify the finite-sample distributional theory of Section~\ref{sec:beta_coverage}, Figure~\ref{fig:validity}(b) shows the empirical distribution of test-set coverage across $2{,}000$ random calibration--test splits of \texttt{Qwen3.5-9B} ($B = 4{,}096$) for calibration sizes $n_{\mathrm{cal}} \in \{50, 200, 1{,}000\}$, overlaid with the exact theoretical Beta-Binomial densities. Empirical means and standard deviations match theory closely across all settings: $90.17\% \pm 4.21\%$ vs.\ $90.20\% \pm 4.15\%$ at $n_{\mathrm{cal}} = 50$, $90.08\% \pm 2.13\%$ vs.\ $90.05\% \pm 2.16\%$ at $n_{\mathrm{cal}} = 200$ and $89.99\% \pm 1.13\%$ vs.\ $90.01\% \pm 1.10\%$ at $n_{\mathrm{cal}} = 1{,}000$. Even at $n_{\mathrm{cal}} = 3{,}000$ (leaving $n_{\mathrm{test}} = 794$), empirical spread ($1.16\%$) matches the exact Beta-Binomial prediction ($1.20\%$), confirming both Theorem~1 and the practical role of calibration size in controlling split-to-split variability.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig2_validity.pdf}
+\caption{(a)~Empirical coverage of naive $90\%$ cumulative-probability sets across reasoning budgets $B$ compared with split conformal prediction on \texttt{Qwen3.5-9B} (English, $\alpha = 0.10$). (b)~Empirical coverage histograms over $2{,}000$ random splits of \texttt{Qwen3.5-9B} ($B = 4{,}096$) overlaid with exact theoretical Beta-Binomial densities for $n_{\mathrm{cal}} \in \{50, 200, 1{,}000\}$.}
+\label{fig:validity}
+\end{figure}
+
+\subsection{Comparison of Nonconformity Score Functions}
+\label{sec:exp2}
+
+While every fixed score function satisfies the coverage lower bound of Theorem~1, the choice of score function strongly determines the average size of the resulting prediction sets, which measures how informative the sets are. Table~\ref{tab:scores} and Figure~\ref{fig:scores}(a) compare all six score variants introduced in Section~\ref{sec:score_functions} on \texttt{Qwen3.5-9B} at $B = 4{,}096$ ($\alpha = 0.10$, averaged over $1{,}000$ random $50/50$ splits).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Score function} & \textbf{EN Cov.} & \textbf{EN $|C(X)|$} & \textbf{HY Cov.} & \textbf{HY $|C(X)|$} \\
+\midrule
+Single-Pass LAC ($s_{\mathrm{NLL}}$) & $90.1\%$ & $2.37$ & $90.2\%$ & $3.38$ \\
+Deterministic APS                     & $90.1\%$ & $4.71$ & $90.2\%$ & $5.16$ \\
+Randomized APS                        & $90.1\%$ & $2.41$ & $90.2\%$ & $3.43$ \\
+Deterministic Hard Voting             & $92.4\%$ & $3.19$ & $99.8\%$ & $9.38$ \\
+Randomized Hard Voting                & $90.1\%$ & $1.46$ & $90.1\%$ & $3.32$ \\
+Marginalized Softmax ($s_{\mathrm{marg}}$) & $90.1\%$ & $1.42$ & $90.2\%$ & $2.32$ \\
+\bottomrule
+\end{tabular}
+\caption{Comparison of nonconformity score functions on \texttt{Qwen3.5-9B} at $B = 4{,}096$ ($\alpha = 0.10$, $M = 16$ rollouts, averaged over $1{,}000$ random $50/50$ splits).}
+\label{tab:scores}
+\end{table}
+
+Three clear conclusions emerge from Table~\ref{tab:scores} and Figure~\ref{fig:scores}:
+\begin{enumerate}
+  \item \textbf{Marginalized Softmax produces the smallest prediction sets.} Averaging continuous probabilities across $M = 16$ reasoning traces reduces average set size from $2.37$ to $1.42$ on English and from $3.38$ to $2.32$ on Armenian relative to Single-Pass LAC, with zero empty sets and exact coverage. Among the single-pass alternatives, Randomized APS ($2.41$ EN, $3.43$ HY) closely tracks Single-Pass LAC and eliminates Deterministic APS's $5.4\%$ empty-set rate (reducing set size from $4.71$ to $2.41$ on English). Even after breaking ties, Randomized Hard Voting still lags Marginalized Softmax by a full answer option on Armenian ($3.32$ vs.\ $2.32$, with singleton rate $11.3\%$ vs.\ $60.2\%$), because hard voting discards how strongly each trace supported alternative choices.
+
+  \item \textbf{Most of the set-size reduction is reached by $M = 8$.} Figure~\ref{fig:scores}(b) tracks the mean set size of Marginalized Softmax on \texttt{Qwen3.5-9B} as the number of independent rollouts grows across $M \in \{1, 2, 4, 8, 16\}$. Set sizes drop rapidly from $M = 1$ to $M = 8$ ($2.37 \to 1.50$ on English and $3.37 \to 2.49$ on Armenian), capturing roughly $92\%$ of the total reduction observed at $M = 16$ ($1.42$ on English and $2.32$ on Armenian). Because Marginalized Softmax achieves the tightest prediction sets across both languages, we adopt it as our primary score in the remaining analyses.
+
+  \item \textbf{Discrete ties explain why deterministic hard voting over-covers.} Because Deterministic Hard Voting takes at most $M + 1 = 17$ discrete values, many calibration observations share the same score, especially at $s_{\mathrm{vote}} = 1$ when none of the $16$ traces selected the true answer. Consistent with the tie remark after Theorem~1, this pushes coverage above the $90.05\%$ upper bound to $92.4\%$ on English ($|C(X)| = 3.19$) and to $99.8\%$ on Armenian ($|C(X)| = 9.38$ out of $9.48$ valid choices), where more than $10\%$ of true labels receive zero votes. Adding small tie-breaking noise restores $90.1\%$ coverage, confirming that the excess set size comes from discrete score ties.
+\end{enumerate}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig3_scores.pdf}
+\caption{(a)~Mean prediction set size $|C(X)|$ across all six score functions on \texttt{Qwen3.5-9B} ($B = 4{,}096$, $\alpha = 0.10$). (b)~Mean prediction set size of Marginalized Softmax as the number of independent reasoning rollouts $M$ increases from $1$ to $16$.}
+\label{fig:scores}
+\end{figure}
+
+\subsection{Parameter Scaling vs.\ Test-Time Reasoning Budget}
+\label{sec:exp3}
+
+We next examine how increasing the reasoning token budget $B$ compares against increasing the number of model parameters. Table~\ref{tab:scaling} summarizes mean prediction set sizes across all four model scales on both English and Armenian at $\alpha = 0.10$, while Figure~\ref{fig:scaling}(a) traces the full English trajectories across all six budgets.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{English ($N = 3{,}794$)}} & \multicolumn{3}{c}{\textbf{Armenian ($N = 994$)}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\textbf{Model} & $B = 0$ & Single ($4{,}096$) & Marg.\ ($4{,}096$) & $B = 0$ & Single ($4{,}096$) & Marg.\ ($4{,}096$) \\
+\midrule
+\texttt{Qwen3.5-0.8B} & $7.53$ & $7.47$ & $6.23$ & $8.18$ & $7.78$ & $7.36$ \\
+\texttt{Qwen3.5-4B}   & $4.43$ & $3.06$ & $1.96$ & $6.21$ & $4.20$ & $3.42$ \\
+\texttt{Qwen3.5-9B}   & $3.77$ & $2.35$ & $1.42$ & $5.60$ & $3.38$ & $2.32$ \\
+\texttt{Qwen3.5-27B}  & $2.53$ & $1.52$ & $1.16$ & $3.58$ & $2.55$ & $1.49$ \\
+\bottomrule
+\end{tabular}
+\caption{Mean conformal prediction set size $|C(X)|$ across model scales at $\alpha = 0.10$, comparing non-thinking mode ($B = 0$) with single-pass and marginalized reasoning at $B = 4{,}096$.}
+\label{tab:scaling}
+\end{table}
+
+Two main patterns stand out from Table~\ref{tab:scaling} and Figure~\ref{fig:scaling}:
+
+First, \textbf{test-time reasoning can outweigh a large gap in model size}. On English, non-thinking \texttt{Qwen3.5-27B} achieves $67.7\%$ accuracy and requires an average set size of $2.53$ to guarantee $90\%$ coverage. With reasoning enabled and Marginalized Softmax scoring, the nearly seven-times smaller \texttt{Qwen3.5-4B} surpasses it on both accuracy ($78.9\%$) and uncertainty reduction ($|C(X)| = 1.96$), and already crosses below the non-thinking \texttt{27B} baseline once the budget exceeds $B = 1{,}024$ tokens (Figure~\ref{fig:scaling}(a)). A similar trade-off appears on Armenian, where thinking \texttt{4B} ($|C(X)| = 3.42$) slightly beats non-thinking \texttt{27B} ($3.58$), and marginalized \texttt{9B} ($1.42$ EN, $2.32$ HY) consistently outperforms single-pass \texttt{27B} ($1.52$ EN, $2.55$ HY). Across coverage levels, the overall scaling order remains unchanged at $\alpha = 0.20$ (where \texttt{4B} marginalized achieves $1.03$ vs.\ $1.58$ for non-thinking \texttt{27B}) and at $\alpha = 0.05$ (where marginalized \texttt{9B} achieves $3.07$ vs.\ $3.56$ for non-thinking \texttt{27B} and $4.56$ for single-pass \texttt{9B}).
+
+Second, \textbf{longer single-pass reasoning can paradoxically enlarge conformal sets, and marginalization prevents this reversal}. Under Single-Pass LAC, extending the budget from $B = 2{,}048$ to $4{,}096$ improves classification accuracy on every model (for example, from $78.1\%$ to $79.9\%$ on \texttt{Qwen3.5-9B} EN), yet average prediction set size turns \emph{upward} on \texttt{4B} EN ($2.79 \to 3.06$), \texttt{9B} EN ($2.23 \to 2.35$), \texttt{9B} HY ($3.06 \to 3.38$) and \texttt{27B} HY ($2.07 \to 2.55$). Figure~\ref{fig:scaling}(b) shows the statistical cause on \texttt{Qwen3.5-9B}. Because single-pass accuracy remains below $90\%$, the $90\%$ calibration quantile $\hat q_{0.90}$ falls inside the tail of erroneous traces. As reasoning lengthens from $B = 0$ to $4{,}096$, wrong traces become progressively more confident in their mistakes, pulling $\hat q_{0.90}$ upward from $3.56$ to $8.19$ (lowering the implied probability cutoff $e^{-\hat q_{0.90}}$ by a factor of $100$, from $2.8\%$ to $0.03\%$) and admitting low-probability distractors on uncertain test questions. Under Marginalized Softmax, independent traces frequently disagree on difficult items and preserve probability mass on the true answer, keeping $\hat q_{0.90}$ stable near $2.77$ (an implied probability cutoff of $6.3\%$) and shrinking prediction sets monotonically all the way to $B = 4{,}096$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig4_scaling.pdf}
+\caption{(a)~Mean Marginalized Softmax set size $|C(X)|$ across reasoning budgets $B$ for all four Qwen3.5 scales on English ($\alpha = 0.10$); the dotted line marks non-thinking \texttt{Qwen3.5-27B} ($2.53$). (b)~The $90\%$ calibration quantile $\hat q_{0.90}$ across budgets on \texttt{Qwen3.5-9B} (English), showing how Single-Pass LAC quantile inflation drives the $2{,}048 \to 4{,}096$ set-size reversal while Marginalized Softmax stays flat.}
+\label{fig:scaling}
+\end{figure}
 
 \clearpage
 \printbibliography[heading=bibintoc,title={References}]
