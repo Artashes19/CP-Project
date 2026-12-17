@@ -1,0 +1,72 @@
+{
+  "git_commit": "b947115",
+  "splits_manifest": "/mnt/weka/amkrtchyan/workspace/projects/conformal-reasoning-llm/data/splits_manifest.json",
+  "splits_manifest_sha256": "bc8d03ac7388ee3658b4820f900448ea18c26a62af187ab596a4ded98bc38547",
+  "updated_at": "2026-12-12T12:33:00-08:00",
+  "jobs": {
+    "qwen35_0p8b": {
+      "job_id": 443512,
+      "model": "Qwen/Qwen3.5-0.8B",
+      "M": 8,
+      "generation_repetition_penalty": 1.05,
+      "scoring_repetition_penalty": 1.0,
+      "run_dir": "/mnt/weka/amkrtchyan/workspace/runs/conformal-reasoning-llm/20261212T191935274337Z-full-qwen35-0p8b"
+    },
+    "qwen35_4b": {
+      "job_id": 443603,
+      "model": "Qwen/Qwen3.5-4B",
+      "M": 8,
+      "generation_repetition_penalty": 1.0,
+      "scoring_repetition_penalty": 1.0,
+      "run_dir": "/mnt/weka/amkrtchyan/workspace/runs/conformal-reasoning-llm/20261212T203231319938Z-full-qwen35-4b-v2"
+    },
+    "qwen35_9b_en": {
+      "job_id": 443604,
+      "model": "Qwen/Qwen3.5-9B",
+      "M": 16,
+      "generation_repetition_penalty": 1.0,
+      "scoring_repetition_penalty": 1.0,
+      "run_dir": "/mnt/weka/amkrtchyan/workspace/runs/conformal-reasoning-llm/20261212T203231995609Z-full-qwen35-9b-en-v2"
+    },
+    "qwen35_9b_hy": {
+      "job_id": 443605,
+      "model": "Qwen/Qwen3.5-9B",
+      "M": 16,
+      "generation_repetition_penalty": 1.0,
+      "scoring_repetition_penalty": 1.0,
+      "run_dir": "/mnt/weka/amkrtchyan/workspace/runs/conformal-reasoning-llm/20261212T203232492372Z-full-qwen35-9b-hy-v2"
+    },
+    "qwen35_27b_s0": {
+      "job_id": 443606,
+      "model": "Qwen/Qwen3.5-27B",
+      "M": 8,
+      "shard": "0/2 EN",
+      "generation_repetition_penalty": 1.0,
+      "scoring_repetition_penalty": 1.0,
+      "run_dir": "/mnt/weka/amkrtchyan/workspace/runs/conformal-reasoning-llm/20261212T203232989721Z-full-qwen35-27b-s0-v2"
+    },
+    "qwen35_27b_s1": {
+      "job_id": 443607,
+      "model": "Qwen/Qwen3.5-27B",
+      "M": 8,
+      "shard": "1/2 EN",
+      "generation_repetition_penalty": 1.0,
+      "scoring_repetition_penalty": 1.0,
+      "run_dir": "/mnt/weka/amkrtchyan/workspace/runs/conformal-reasoning-llm/20261212T203233503749Z-full-qwen35-27b-s1-v2"
+    },
+    "qwen35_0p8b_4b_hy": {
+      "job_id": 443812,
+      "model": "Qwen/Qwen3.5-0.8B+4B",
+      "M": 8,
+      "split": "HY 994",
+      "run_dir": "/mnt/weka/amkrtchyan/workspace/runs/conformal-reasoning-llm/20261213T112628234864Z-full-qwen35-0p8b-4b-hy"
+    },
+    "qwen35_27b_hy": {
+      "job_id": 443813,
+      "model": "Qwen/Qwen3.5-27B",
+      "M": 8,
+      "split": "HY 994",
+      "run_dir": "/mnt/weka/amkrtchyan/workspace/runs/conformal-reasoning-llm/20261213T112628785872Z-full-qwen35-27b-hy"
+    }
+  }
+}

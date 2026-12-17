@@ -1,0 +1,481 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx,booktabs,tabularx,array,float}
+\usepackage[american]{babel}
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{references.bib}
+\usepackage{xcolor}
+\usepackage{needspace}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+\usepackage{microtype}
+% Use consistent vertical spacing instead of stretching pages.
+\raggedbottom
+\linespread{1.06}
+\setlength{\parskip}{3pt plus 1pt}
+\setlength{\jot}{4pt}
+\newtheoremstyle{readabletheorem}{8pt}{8pt}{\normalfont}{}{\bfseries}{.}{.5em}{}
+\theoremstyle{readabletheorem}
+\newtheorem{theorem}{Theorem}
+% Set to \draftnotesfalse before submitting the final report.
+\newif\ifdraftnotes
+\draftnotestrue
+\hypersetup{
+  pdftitle={Conformal Prediction and Uncertainty Quantification},
+  pdfauthor={Boris Martirosyan, Artashes Mkrtchyan, Anahit Yeghiazaryan}
+}
+\setcounter{tocdepth}{2}
+\begin{document}
+
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+
+\vspace*{5cm}
+
+{\Huge\bfseries
+Conformal Prediction and Uncertainty Quantification\par}
+\vspace{1cm}
+
+{\Large Applied Statistics\par}
+\vspace{0.3cm}
+{\large Instructor: Dr. Michael Poghosyan\par}
+
+\vspace{1cm}
+
+\begin{tabular}{ccc}
+Boris Martirosyan & Artashes Mkrtchyan & Anahit Yeghiazaryan \\[0.3em]
+\scriptsize\href{mailto:boris.martirosyan@edu.ysu.am}
+{boris.martirosyan@edu.ysu.am} &
+\scriptsize\href{mailto:artashes.mkrtchyan@edu.ysu.am}
+{artashes.mkrtchyan@edu.ysu.am} &
+\scriptsize\href{mailto:anahit.eghiazaryan7@edu.ysu.am}
+{anahit.eghiazaryan7@edu.ysu.am}
+\end{tabular}
+
+
+
+\vfill
+
+{\large M.Sc. in Applied Statistics and Data Science\par}
+\vspace{0.3cm}
+{\large Faculty of Mathematics and Mechanics\par}
+\vspace{0.3cm}
+{\large Yerevan State University\par}
+
+\vspace{1cm}
+
+{\large December 2026\par}
+
+\end{titlepage}
+
+\pagenumbering{roman}
+
+\phantomsection
+\addcontentsline{toc}{section}{Abstract}
+\begin{abstract}
+% To be completed.
+\end{abstract}
+
+\clearpage
+\tableofcontents
+
+\clearpage
+\pagenumbering{arabic}
+\section{Introduction}
+\subsection{Problem Statement and Motivation}
+With the increasing use of machine learning models in high-risk settings, ranging from medical diagnostics~\cite{olsson2022} and drug discovery~\cite{alvarsson2021} to autonomous vehicles~\cite{lindemann2023}, it has become particularly important not only to obtain accurate predictions but also to quantify the uncertainty associated with them.
+
+For example, consider a classification model that assigns probabilities of 0.97, 0.02 and 0.01 to classes A, B and C, respectively, for a given sample. For another sample, suppose the same model assigns probabilities of 0.36, 0.32 and 0.32 to the respective classes (Table~\ref{tab:example}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}lccc>{\centering\arraybackslash}X>{\centering\arraybackslash}X@{}}
+\toprule
+\textbf{Data} & $P(A)$ & $P(B)$ & $P(C)$ & \textbf{Point prediction} & \textbf{Intuitive prediction set} \\
+\midrule
+Sample 1 & 0.97 & 0.02 & 0.01 & $A$ & $\{A\}$ \\
+Sample 2 & 0.36 & 0.32 & 0.32 & $A$ & $\{A,B,C\}$ \\
+\bottomrule
+\end{tabularx}
+\caption{An illustrative example motivating the use of prediction sets.}
+\label{tab:example}
+\end{table}
+
+In both cases, the model outputs the same point prediction, namely class A. However, intuitively, the uncertainty associated with the two predictions is different. In the first case, the prediction set could consist of class A alone, while in the second case, since the estimated probabilities of all three classes are very close, the prediction set could include all three classes. This motivates considering a set of possible predictions for a given sample as more informative than a single predicted label.
+
+The question then becomes how to construct such prediction
+sets in a statistically rigorous manner. One straightforward approach
+would be to include all classes whose estimated probabilities
+exceed a predefined threshold, say 25\%. Alternatively, one could rank
+the classes according to their estimated probabilities in
+decreasing order and include them in the prediction set until
+their cumulative probability reaches a desired level, say 90\%.
+However, the validity of the prediction sets constructed 
+using these approaches directly depends on the reliability
+of the model itself and its estimated probabilities. Thus, these
+naive methods may produce unreliable results when applied
+to poorly performing models.
+
+Conformal prediction provides a powerful framework for
+constructing prediction sets without making parametric
+assumptions about the underlying, often unknown, distribution
+of the data, requiring only exchangeability of the calibration
+and test observations. Notably, it provides statistically
+valid prediction sets regardless of the predictive power
+of the underlying model. For any user-specified
+miscoverage level $\alpha\in(0,1)$, conformal prediction
+guarantees that
+\[
+\mathbb P(Y_{\mathrm{test}}\in C(X_{\mathrm{test}}))
+\geq 1-\alpha,
+\]
+where $C(X_{\mathrm{test}})$ denotes the prediction set
+constructed for a new observation $X_{\mathrm{test}}$,
+and $Y_{\mathrm{test}}$ is its true response. This property
+is referred to as the coverage guarantee. Lastly, conformal prediction is model-agnostic; hence, it
+can be applied to quantify uncertainty even in black-box
+machine learning models~\cite{angelopoulos2023}.
+
+\subsection{Objectives}
+In the scope of this project, we aim to study the theoretical foundations of conformal prediction and its applications in benchmarking large language models (LLMs) from the Qwen family. In particular, we investigate how the number of model parameters, the reasoning budget, and the choice of the conformal score function affect classification accuracy and informativeness of the resulting prediction sets. We conduct our experiments on English and Armenian
+multiple-choice questions across different academic disciplines.
+
+\clearpage
+\section{Conformal Prediction}
+\subsection{The Conformal Prediction Framework}
+
+Conformal prediction starts with a pretrained model, denoted
+by $\hat f$, which aims to predict the response $Y$ given
+the feature vector $X$.
+
+Consider first the discrete case, where the model aims to
+classify observations into $K$ possible classes. For a given
+input $x$, the model outputs a vector of probabilities
+$\hat f(x)\in[0,1]^K$, where $\hat f(x)_j$ denotes the
+estimated probability of observation $x$ belonging to class $j$.
+
+To construct prediction sets, we introduce an additional calibration dataset
+$\mathcal D_{\mathrm{cal}}=\{(X_i,Y_i)\}_{i=1}^n$,
+which has not been used during the training stage.
+The reason for introducing a separate calibration dataset
+is that the model may perform better on the data it has
+been trained on than on unseen observations. Hence, using
+the training data for calibration may lead us to
+underestimate the uncertainty associated with new predictions.
+
+We use the model $\hat f$ and the calibration data to
+construct a prediction set $C(X_{\mathrm{test}})$ for
+a new observation $X_{\mathrm{test}}$. To perform the calibration step, we first define the score
+function $s(x,y)=1-\hat f(x)_y$ and compute the corresponding
+conformal scores for each observation in the calibration dataset:
+\[
+s_i=s(X_i,Y_i)=1-\hat f(X_i)_{Y_i},
+\quad i=1,\ldots,n,
+\]
+where $\hat f(X_i)_{Y_i}$ is the estimated probability that
+$X_i$ belongs to the true class $Y_i$. Intuitively, $s_i$
+measures how poorly the model predicts the true class of
+observation $X_i$: the lower the probability assigned to
+the true class, the higher the conformal score.
+
+Then, if $\lceil(n+1)(1-\alpha)\rceil\leq n$, we define
+$\hat q$ as the empirical quantile of level
+$\frac{\lceil(n+1)(1-\alpha)\rceil}{n}$, which corresponds
+to the $\lceil(n+1)(1-\alpha)\rceil$-th order statistic
+of the calibration scores $s_1,\ldots,s_n$.
+Otherwise, we set $\hat q=+\infty$.
+Note that $\hat q$ is determined using only the calibration
+data and the pretrained model.
+
+Finally, for a new test observation $X_{\mathrm{test}}$,
+we construct the prediction set as follows:
+\begin{align*}
+C(X_{\mathrm{test}})
+&=\{y:\hat f(X_{\mathrm{test}})_y\geq 1-\hat q\}\\
+&=\{y:1-\hat f(X_{\mathrm{test}})_y\leq\hat q\}\\
+&=\{y:s(X_{\mathrm{test}},y)\leq\hat q\}.
+\end{align*}
+
+The prediction set constructed in this way includes all
+classes with sufficiently high estimated probabilities.
+Under exchangeability of the calibration and test
+observations, for any $\alpha\in(0,1)$, the true class
+$Y_{\mathrm{test}}$ belongs to the prediction set with
+probability at least $1-\alpha$, regardless of the
+predictive performance of the model $\hat f$.
+Moreover, if all calibration and test scores are almost
+surely distinct, we have
+\[
+1-\alpha\leq
+\mathbb P(Y_{\mathrm{test}}\in C(X_{\mathrm{test}}))
+\leq 1-\alpha+\frac{1}{n+1}.
+\]
+This is the coverage property of conformal prediction,
+which is proved in Section~\ref{sec:proof}.
+
+Although we have introduced conformal prediction in the
+context of classification, the same approach can be
+generalized to other prediction problems, including
+regression, by appropriately defining the score function
+$s(x,y)\in\mathbb R$. The rest of the procedure remains
+unchanged, as illustrated in Figure~\ref{fig:conformal}.
+
+This general approach is applicable to data coming from any distribution and still satisfies the coverage property under exchangeability. The informativeness of the resulting prediction sets, however, depends on the choice of the score function and the predictive power of the underlying
+model. Intuitively, we want smaller
+prediction sets when we are more confident in our predictions and larger ones when we are more uncertain. In an extreme case, a prediction set consisting of the entire response space satisfies the coverage guarantee, but does not provide any useful information.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{media/figure1.png}
+\caption{Graphical summary of the conformal prediction framework.}
+\label{fig:conformal}
+\end{figure}
+
+\clearpage
+\subsection{Theorem and Proof of the Coverage Property}
+\label{sec:proof}
+\begingroup
+\setlength{\abovedisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{7pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{5pt plus 2pt}
+\setlength{\belowdisplayshortskip}{5pt plus 2pt}
+\setlength{\jot}{5pt}
+
+\begin{theorem}
+Suppose $(X_1,Y_1),\ldots,(X_n,Y_n)$ and
+$(X_{\mathrm{test}},Y_{\mathrm{test}})$ are i.i.d.
+Let $s_i=s(X_i,Y_i)$, $i=1,\ldots,n$, be the calibration
+scores obtained using a fixed score function $s$, and let
+$s_{\mathrm{test}}=s(X_{\mathrm{test}},Y_{\mathrm{test}})$
+be the test score. Assume that all $n+1$ scores are almost
+surely distinct, and let $s_{(1)}<s_{(2)}<\cdots<s_{(n)}$
+denote the ordered sequence of calibration scores.
+
+For any $\alpha\in(0,1)$, define
+\[
+\hat q =
+\begin{cases}
+s_{(\lceil(n+1)(1-\alpha)\rceil)}, &
+\lceil(n+1)(1-\alpha)\rceil\leq n,\\
++\infty, & \text{otherwise},
+\end{cases}
+\]
+and construct the prediction set as
+$C(X_{\mathrm{test}})=\{y:s(X_{\mathrm{test}},y)\leq\hat q\}$.
+Then the following holds~\cite{angelopoulos2023}:
+\[
+1-\alpha\leq
+\mathbb P(Y_{\mathrm{test}}\in C(X_{\mathrm{test}}))
+\leq 1-\alpha+\frac{1}{n+1}.
+\]
+\end{theorem}
+
+The lower bound remains valid even when ties occur among
+the scores, but the upper bound is not guaranteed in
+that case. Moreover, although the theorem is stated for i.i.d.\ observations, the proof below relies only on the weaker assumption that the calibration and test scores are exchangeable. Here, we provide the proof only for the case
+of almost surely distinct scores.
+
+\begin{proof}
+\setlength{\parindent}{0pt}
+
+Depending on the choice of $\alpha$, we consider two cases.
+
+\medskip
+\Needspace{5\baselineskip}
+\noindent\textbf{Case 1.} $\alpha<\frac{1}{n+1}$.
+
+Note that
+\[
+(n+1)(1-\alpha)>
+(n+1)\left(1-\frac{1}{n+1}\right)=n.
+\]
+Hence, $\lceil(n+1)(1-\alpha)\rceil>n$, and by
+definition, we set $\hat q=+\infty$. The resulting
+prediction set becomes
+\[
+C(X_{\mathrm{test}})
+=\{y:s(X_{\mathrm{test}},y)\leq+\infty\}
+=\mathcal Y,
+\]
+where $\mathcal Y$ denotes the whole response space.
+Therefore,
+$\mathbb P(Y_{\mathrm{test}}\in C(X_{\mathrm{test}}))=1$.
+
+Since $\alpha<\frac{1}{n+1}$, we have
+$-\alpha+\frac{1}{n+1}>0$, which implies that
+$1-\alpha+\frac{1}{n+1}>1$.
+Combining these inequalities, we obtain
+\[
+1-\alpha
+\leq \mathbb P(Y_{\mathrm{test}}\in C(X_{\mathrm{test}}))
+=1
+<1-\alpha+\frac{1}{n+1}.
+\]
+Thus, both bounds hold in this case.
+
+\medskip
+\Needspace{6\baselineskip}
+\noindent\textbf{Case 2.} $\alpha\geq\frac{1}{n+1}$.
+
+Notice that, by the definition of the prediction set,
+the following two events are equivalent:
+\[
+\{Y_{\mathrm{test}}\in C(X_{\mathrm{test}})\}
+=\{s_{\mathrm{test}}\leq\hat q\}.
+\]
+Substituting the expression for $\hat q$ and denoting
+$k=\lceil(n+1)(1-\alpha)\rceil$, we obtain
+\[
+\{Y_{\mathrm{test}}\in C(X_{\mathrm{test}})\}
+=\{s_{\mathrm{test}}\leq s_{(k)}\}.
+\]
+
+Since the calibration and test observations are i.i.d.
+and we apply the same fixed score function to each of
+them, the resulting scores are also i.i.d. This implies
+that the scores are exchangeable, meaning that their
+joint distribution does not change under any permutation.
+Intuitively, it does not matter which observation we
+label as the test observation and which ones we use
+for calibration, as no observation is more likely than
+another to occupy a particular position when the scores
+are ordered.
+
+Now, consider the ordered sequence of the $n$ calibration
+scores $s_{(1)}<s_{(2)}<\cdots<s_{(n)}$.
+These $n$ scores divide the real line into $n+1$ intervals.
+Since all scores are exchangeable and almost surely distinct,
+the test score $s_{\mathrm{test}}$ is equally likely to fall
+into any of these $n+1$ intervals, with probability
+$\frac{1}{n+1}$, where the randomness is over both the
+calibration and test scores.
+
+Notice that the event $s_{\mathrm{test}}\leq s_{(k)}$
+occurs if and only if the test score falls into one
+of the first $k$ intervals. Hence,
+$\mathbb P(s_{\mathrm{test}}\leq s_{(k)})=\frac{k}{n+1}$.
+
+Therefore,
+\begin{align*}
+\mathbb P(Y_{\mathrm{test}}\in C(X_{\mathrm{test}}))
+&=\mathbb P(s_{\mathrm{test}}\leq s_{(k)})\\
+&=\frac{k}{n+1}\\
+&=\frac{\lceil(n+1)(1-\alpha)\rceil}{n+1}.
+\end{align*}
+
+Using the property of the ceiling function
+$x\leq\lceil x\rceil<x+1$, and substituting
+$x=(n+1)(1-\alpha)$, we get
+\[
+(1-\alpha)=\frac{(n+1)(1-\alpha)}{n+1}
+\leq \frac{\lceil(n+1)(1-\alpha)\rceil}{n+1}
+<\frac{(n+1)(1-\alpha)+1}{n+1} = 1-\alpha + \frac{1}{n+1}.
+\]
+Finally, we arrive at
+\[
+1-\alpha
+\leq \mathbb P(Y_{\mathrm{test}}\in C(X_{\mathrm{test}}))
+<1-\alpha+\frac{1}{n+1}.
+\]
+Thus, both bounds hold in this case as well.
+
+Combining the two cases, we conclude that
+\[
+1-\alpha\leq
+\mathbb P(Y_{\mathrm{test}}\in C(X_{\mathrm{test}}))
+\leq 1-\alpha+\frac{1}{n+1}.
+\]
+\end{proof}
+\endgroup
+
+\subsection{Calibration-Conditional Coverage Distribution}
+\label{sec:beta_coverage}
+
+The guarantee in Theorem~1 is a marginal statement, meaning that the probability is taken over both the random draw of the calibration dataset $\mathcal D_{\mathrm{cal}}$ and the new test observation $(X_{\mathrm{test}}, Y_{\mathrm{test}})$. In practice, however, we typically fix a single calibration set $\mathcal D_{\mathrm{cal}}$ of size $n$ and use the resulting threshold $\hat q$ to construct prediction sets for many future test points. The question then becomes how much the actual test coverage fluctuates around $1-\alpha$ for a given calibration set.
+
+Under the same assumptions as Theorem~1 (exchangeability and almost surely distinct scores), the calibration-conditional coverage probability
+\[
+P_{\mathrm{cal}}
+= \mathbb P\bigl(Y_{\mathrm{test}} \in C(X_{\mathrm{test}}) \mid \mathcal D_{\mathrm{cal}}\bigr)
+\]
+is itself a random variable that follows an exact Beta distribution~\cite{angelopoulos2023}:
+\[
+P_{\mathrm{cal}} \sim \mathrm{Beta}(n + 1 - l,\, l),
+\qquad
+l = \lfloor (n+1)\alpha \rfloor.
+\]
+Intuitively, this result tells us how the calibration sample size $n$ governs the reliability of a single split. When $n$ is small (for example, $n=50$), the average coverage across repeated splits still satisfies Theorem~1, but any individual calibration split can exhibit substantial variance around $1-\alpha$. As $n$ grows (for example, $n=1{,}000$), the Beta distribution concentrates tightly around $1-\alpha$. Note also that when empirical coverage is evaluated on a finite test set of size $n_{\mathrm{test}}$, the observed test-set proportion combines the randomness of $P_{\mathrm{cal}}$ with finite-sample binomial variability, so the total number of covered test observations follows a Beta-Binomial distribution with parameters $(n_{\mathrm{test}}, n+1-l, l)$.
+
+\subsection{Marginal vs.\ Conditional Coverage and Mondrian Conformal Prediction}
+\label{sec:mondrian}
+
+Another important property of Theorem~1 is that it guarantees only \emph{marginal} coverage---that is, coverage averaged over the entire population of test inputs $X_{\mathrm{test}}$. It does not guarantee conditional coverage for every specific input $x$, nor for every subgroup of the data:
+\[
+\mathbb P\bigl(Y_{\mathrm{test}} \in C(X_{\mathrm{test}}) \mid X_{\mathrm{test}} = x\bigr)
+\quad\text{may be well below } 1-\alpha.
+\]
+For example, when evaluating a model across different academic disciplines, a global calibration threshold $\hat q$ may achieve 90\% coverage overall by covering 98\% of easier mathematics questions while covering fewer than 80\% of harder law or history questions. Similarly, for a reasoning model operating under a token limit, traces that finish naturally and traces that are truncated at the budget cap may have very different error rates under a single global threshold.
+
+A simple and rigorous way to restore validity across predefined subgroups is \emph{Mondrian conformal prediction}~\cite{vovk2005algorithmic,angelopoulos2023}. Suppose that every input $x$ belongs to an observable group $G(x) \in \mathcal G$ (such as an academic discipline or a trace completion status), where $G(x)$ is known at test time without accessing the true label. Instead of computing one global threshold $\hat q$, we partition the calibration dataset by group,
+\[
+\mathcal D_{\mathrm{cal}}^{(g)}
+= \bigl\{(X_i, Y_i) \in \mathcal D_{\mathrm{cal}} : G(X_i) = g\bigr\},
+\qquad
+n_g = \bigl|\mathcal D_{\mathrm{cal}}^{(g)}\bigr|,
+\]
+and compute a separate quantile $\hat q_g$ inside each group using the exact same formula from Theorem~1 with $n_g$ in place of $n$. For a new observation $X_{\mathrm{test}}$ belonging to group $g = G(X_{\mathrm{test}})$, we then form
+\[
+C_{\mathrm{Mond}}(X_{\mathrm{test}})
+= \bigl\{y : s(X_{\mathrm{test}}, y) \leq \hat q_g\bigr\}.
+\]
+Applying Theorem~1 independently within each group yields the group-conditional guarantee
+\[
+\mathbb P\bigl(Y_{\mathrm{test}} \in C_{\mathrm{Mond}}(X_{\mathrm{test}}) \mid G(X_{\mathrm{test}}) = g\bigr)
+\geq 1-\alpha
+\qquad\text{for every } g \in \mathcal G.
+\]
+The trade-off is practical: because each group uses a smaller calibration sample $n_g < n$, the group-level quantiles have slightly higher finite-sample variance, and restoring coverage on harder subgroups typically requires larger prediction sets on those subgroups.
+
+\subsection{Choice of Nonconformity Score Functions}
+\label{sec:score_functions}
+
+As noted in Section~2.1, Theorem~1 holds for any fixed score function $s(x, y)$, but the choice of score function directly affects both the absence of ties (needed for the upper bound) and the average size $|C(X_{\mathrm{test}})|$ of the resulting prediction sets. In our experiments on multiple-choice questions with $K_i \leq 10$ valid options (where unused option letters are masked prior to probability normalization), we compare four score functions:
+
+\begin{enumerate}
+  \item \textbf{Least Ambiguous Set-Valued Classifier (LAC).} This is the basic score introduced in Section~2.1~\cite{sadinle2019least}:
+  \[
+    s_{\mathrm{LAC}}(x, y) = 1 - \hat f(x)_y.
+  \]
+  In reasoning LLMs, post-reasoning probabilities can become extremely small on incorrect options (below $10^{-9}$), where $1 - \hat f(x)_y$ can lose numerical precision in floating-point arithmetic. In our implementation, we therefore use the strictly monotone equivalent form $s_{\mathrm{NLL}}(x, y) = -\log \hat f(x)_y$, which yields identical prediction sets while preserving exact rank order deep into the probability tail.
+
+  \item \textbf{Adaptive Prediction Sets (APS).} Rather than looking only at the probability of class $y$, APS sorts the predicted class probabilities in descending order, $\hat f(x)_{(1)} \geq \hat f(x)_{(2)} \geq \cdots \geq \hat f(x)_{(K_i)}$, and accumulates probability mass down to the rank $r(y)$ of class $y$~\cite{romano2020classification}:
+  \[
+    s_{\mathrm{APS}}(x, y) = \sum_{j=1}^{r(y)} \hat f(x)_{(j)}.
+  \]
+  Because cumulative sums can jump across the threshold $\hat q$ and occasionally produce empty or overly conservative sets, a randomized version replaces the last term with $U\,\hat f(x)_{(r(y))}$, where $U \sim \mathrm{Uniform}(0,1)$ is drawn independently for each observation.
+
+  \item \textbf{Hard $M$-Rollout Self-Consistency Voting.} For a reasoning model, we can sample $M$ independent reasoning traces $Z^{(1)}, \ldots, Z^{(M)}$ for the same question $x$ and record the fraction of traces whose top predicted class is $y$:
+  \[
+    \hat p_{\mathrm{vote}}(x)_y
+    = \frac{1}{M}\sum_{m=1}^{M} \mathbf{1}\!\left\{\arg\max_{k} \hat f\bigl(x, Z^{(m)}\bigr)_k = y\right\},
+    \qquad
+    s_{\mathrm{vote}}(x, y) = 1 - \hat p_{\mathrm{vote}}(x)_y.
+  \]
+  Notice that $s_{\mathrm{vote}}(x, y)$ can take at most $M+1$ discrete values, $\{0, \frac{1}{M}, \ldots, 1\}$. Consequently, heavy ties arise among calibration scores, providing a direct empirical illustration of how ties can cause coverage to exceed the upper bound $1-\alpha+\frac{1}{n+1}$ in Theorem~1. To isolate the effect of discreteness from the loss of continuous probability information, we also evaluate a randomized tie-broken variant, $s_{\mathrm{vote}}(x, y) + \varepsilon$, with $\varepsilon \sim \mathrm{Uniform}(0, 10^{-6})$.
+
+  \item \textbf{Marginalized Softmax Score.} Instead of taking hard majority votes across the $M$ reasoning traces, we can average the continuous post-reasoning probability vectors directly:
+  \[
+    \hat f_{\mathrm{marg}}(x)_y
+    = \frac{1}{M}\sum_{m=1}^{M} \hat f\bigl(x, Z^{(m)}\bigr)_y,
+    \qquad
+    s_{\mathrm{marg}}(x, y) = -\log \hat f_{\mathrm{marg}}(x)_y.
+  \]
+  Intuitively, averaging continuous probabilities across multiple reasoning paths captures uncertainty across different chains of thought while keeping the score continuous and free of discrete ties. Importantly, this score still satisfies Theorem~1 without approximation: as long as every calibration and test prompt draws its $M$ reasoning traces independently under the exact same fixed decoding policy, token budget and closing rule, the augmented observations $\bigl(X_i, Z_i^{(1)}, \ldots, Z_i^{(M)}, Y_i\bigr)$ remain exchangeable, and hence the resulting marginalized scores remain exchangeable as well.
+\end{enumerate}
+
+\clearpage
+\printbibliography[heading=bibintoc,title={References}]
+\end{document}

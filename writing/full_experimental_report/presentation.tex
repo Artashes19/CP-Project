@@ -1,0 +1,485 @@
+\documentclass[12pt]{article}
+
+\usepackage[paperwidth=13.333in, paperheight=7.5in, margin=0pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[colorlinks=true, linkcolor=SteelBlue, urlcolor=SteelBlue]{hyperref}
+
+% Consistent publication palette
+\definecolor{NavyBlue}{RGB}{22,46,82}
+\definecolor{DeepNavy}{RGB}{14,31,58}
+\definecolor{SteelBlue}{RGB}{0,114,178}
+\definecolor{TealGreen}{RGB}{0,158,115}
+\definecolor{Vermilion}{RGB}{213,94,0}
+\definecolor{WarmAmber}{RGB}{217,140,0}
+\definecolor{SoftBg}{RGB}{246,248,251}
+\definecolor{LightBlueBg}{RGB}{236,245,252}
+\definecolor{LightRedBg}{RGB}{254,243,237}
+\definecolor{LightGreenBg}{RGB}{235,248,243}
+\definecolor{MutedGray}{RGB}{100,110,122}
+\definecolor{RuleGray}{RGB}{215,222,230}
+\definecolor{RowShade}{RGB}{244,247,250}
+
+\renewcommand{\familydefault}{\sfdefault}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+
+% Math shortcuts
+\newcommand{\E}{\mathbb{E}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\qhat}{\hat{q}}
+\newcommand{\phat}{\hat{p}}
+\newcommand{\Cen}{C_{\mathrm{EN}}}
+\newcommand{\Chy}{C_{\mathrm{HY}}}
+\newcommand{\Dcal}{\mathcal{D}_{\mathrm{cal}}}
+\newcommand{\bbar}[1]{\overline{#1}}
+
+% Slide counter
+\newcounter{slidenum}
+\newcommand{\totalslides}{13}
+
+% Standard content slide macro: \begin{slideframe}{Act Tag}{Slide Title}{Body}
+\newcommand{\makeslide}[3]{%
+  \newpage
+  \stepcounter{slidenum}%
+  % Top header bar
+  \noindent\colorbox{NavyBlue}{%
+    \parbox[c][0.82in]{\dimexpr\paperwidth-2\fboxsep\relax}{%
+      \hspace{0.42in}%
+      \begin{minipage}[c]{12.3in}
+        {\footnotesize\bfseries\color{LightBlueBg}\MakeUppercase{#1}}\\[0.06in]
+        {\LARGE\bfseries\color{white}#2}
+      \end{minipage}%
+    }%
+  }\\[-1pt]%
+  % Thin accent line
+  \noindent\textcolor{SteelBlue}{\rule{\paperwidth}{3pt}}\par
+  % Main body container (exact fixed height so footer sits cleanly at bottom)
+  \noindent\hspace{0.45in}%
+  \begin{minipage}[t][5.92in]{12.43in}
+    \vspace{0.16in}
+    #3
+  \end{minipage}\par
+  % Bottom footer bar
+  \noindent\textcolor{RuleGray}{\rule{\paperwidth}{0.8pt}}\\[0.06in]
+  \noindent\hspace{0.45in}%
+  \begin{minipage}[c]{12.43in}
+    {\footnotesize\color{MutedGray} Conformal Uncertainty in Reasoning LLMs $\cdot$ YSU M.Sc.\ Applied Statistics \hfill \textbf{Slide \theslidenum\ / \totalslides}}
+  \end{minipage}%
+}
+
+% KPI stat card macro: \kpicard{Width}{BorderColor}{BgColor}{BigNumber}{Label}
+\newcommand{\kpicard}[5]{%
+  \fcolorbox{#2}{#3}{%
+    \begin{minipage}[c][1.12in]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}
+      \centering
+      {\fontsize{24}{28}\selectfont\bfseries\color{#2}#4}\\[0.08in]
+      {\small\color{DeepNavy}#5}
+    \end{minipage}%
+  }%
+}
+
+% Compact callout box: \slidebox{Width}{BorderColor}{BgColor}{Heading}{Body}
+\newcommand{\slidebox}[5]{%
+  \fcolorbox{#2}{#3}{%
+    \begin{minipage}[t]{\dimexpr#1-2\fboxsep-2\fboxrule\relax}
+      \vspace{0.05in}
+      {\normalsize\bfseries\color{#2}#4}\\[0.06in]
+      {\small\color{DeepNavy}#5}
+      \vspace{0.05in}
+    \end{minipage}%
+  }%
+}
+
+\begin{document}
+
+% ======================================================================
+% SLIDE 1: FULL-BLEED COVER SLIDE
+% ======================================================================
+\stepcounter{slidenum}
+\noindent\colorbox{DeepNavy}{%
+  \parbox[c][7.49in]{\dimexpr\paperwidth-2\fboxsep\relax}{%
+    \hspace{0.75in}%
+    \begin{minipage}[c]{11.8in}
+      {\normalsize\bfseries\color{LightBlueBg} APPLIED STATISTICS GROUP PROJECT \quad $\cdot$ \quad YEREVAN STATE UNIVERSITY}\\[0.18in]
+      \textcolor{SteelBlue}{\rule{3.2in}{3.5pt}}\\[0.32in]
+      {\fontsize{34}{40}\selectfont\bfseries\color{white} Does Thinking Reduce Uncertainty---\\
+      or Just Sharpen Overconfidence?}\\[0.22in]
+      {\Large\color{LightBlueBg} Conformal Prediction in Reasoning LLMs, Scaling Laws,\\
+      and the Armenian ``Quantile Contagion'' Illusion}\\[0.48in]
+      % KPI summary strip
+      \begin{minipage}[t]{2.7in}
+        {\fontsize{22}{26}\selectfont\bfseries\color{white} 4 Scales}\\[-0.02in]
+        {\small\color{LightBlueBg} \texttt{Qwen3.5} 0.8B--27B}
+      \end{minipage}\hfill
+      \begin{minipage}[t]{2.7in}
+        {\fontsize{22}{26}\selectfont\bfseries\color{white} 300k+ Traces}\\[-0.02in]
+        {\small\color{LightBlueBg} Budgets $B = 0 \to 4{,}096$}
+      \end{minipage}\hfill
+      \begin{minipage}[t]{2.8in}
+        {\fontsize{22}{26}\selectfont\bfseries\color{white} 10-Choice}\\[-0.02in]
+        {\small\color{LightBlueBg} MMLU-Pro ($3{,}794$ EN)}
+      \end{minipage}\hfill
+      \begin{minipage}[t]{2.8in}
+        {\fontsize{22}{26}\selectfont\bfseries\color{white} 994 Matched}\\[-0.02in]
+        {\small\color{LightBlueBg} 1-to-1 EN $\leftrightarrow$ HY Pairs}
+      \end{minipage}\\[0.55in]
+      {\normalsize\color{RuleGray} M.Sc.\ in Applied Statistics and Data Science \hfill December 2026}
+    \end{minipage}%
+  }%
+}
+
+% ======================================================================
+% SLIDE 2: ACT I — THE POST-CoT OVERCONFIDENCE PARADOX
+% ======================================================================
+\makeslide{Act I $\cdot$ Motivation}{The Post-CoT Overconfidence Paradox}{%
+  \slidebox{12.43in}{NavyBlue}{LightBlueBg}{Core Research Question}{%
+    When a reasoning LLM generates a chain-of-thought (CoT) before answering, its post-CoT probabilities collapse toward extreme values ($\phat > 0.99$ even when \emph{wrong}). \textbf{Does test-time reasoning genuinely reduce conformal uncertainty (smaller prediction sets $|C(X)|$), or mainly sharpen overconfidence---and how does it compare to parameter scaling and cross-lingual transfer into Armenian?}}
+
+  \vspace{0.25in}
+  \begin{minipage}[t]{6.0in}
+    {\large\bfseries\color{NavyBlue} Why Raw Softmax Probabilities Fail Under CoT}\\[0.12in]
+    \begin{itemize}
+      \setlength{\itemsep}{8pt}
+      \item Once a single reasoning trace commits to an intermediate step---even a wrong algebra step---the answer softmax concentrates $>99\%$ mass on that letter.
+      \item Constructing naive $90\%$ sets (accumulating options until cumulative $\phat \ge 0.90$) \textbf{gets worse when thinking turns on} across every single model scale.
+      \item On \texttt{Qwen3.5-27B}, nearly \textbf{3 out of 4 wrong answers} carry $>99\%$ confidence!
+    \end{itemize}
+    \vspace{0.22in}
+    \kpicard{2.88in}{Vermilion}{LightRedBg}{$1.6\% \to 58.2\%$}{\texttt{9B} wrong answers with $\phat > 0.99$\\($B=0 \to B=4096$)}\hfill
+    \kpicard{2.88in}{Vermilion}{LightRedBg}{$6.4\% \to 72.9\%$}{\texttt{27B} wrong answers with $\phat > 0.99$\\($B=0 \to B=4096$)}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{5.95in}
+    {\large\bfseries\color{NavyBlue} Naive 90\% Thresholding Collapses Under CoT}\\[0.14in]
+    \renewcommand{\arraystretch}{1.28}
+    \begin{tabular}{@{}lcccc@{}}
+      \toprule
+       & \multicolumn{2}{c}{\textbf{Naive APS Cov.}} & \multicolumn{2}{c}{\textbf{Errors $\phat > 0.99$}} \\
+      \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+      \textbf{Model (EN)} & $B=0$ & $B=4096$ & $B=0$ & $B=4096$ \\
+      \midrule
+      \rowcolor{RowShade}
+      \texttt{Qwen3.5-0.8B} & 66.7\% & \textcolor{Vermilion}{\textbf{55.5\%}} & 0.3\% & 35.7\% \\
+      \texttt{Qwen3.5-4B}   & 84.3\% & \textcolor{Vermilion}{\textbf{80.5\%}} & 2.4\% & 64.5\% \\
+      \rowcolor{RowShade}
+      \texttt{Qwen3.5-9B}   & 86.1\% & \textcolor{Vermilion}{\textbf{83.7\%}} & 1.6\% & 58.2\% \\
+      \texttt{Qwen3.5-27B}  & 87.2\% & \textcolor{Vermilion}{\textbf{86.5\%}} & 6.4\% & 72.9\% \\
+      \bottomrule
+    \end{tabular}
+    \vspace{0.22in}
+    \slidebox{5.95in}{TealGreen}{LightGreenBg}{Why 10-Choice MMLU-Pro + Split CP?}{%
+      With $K=10$ options, set size $|C(X)| \in [0, 10]$ measures true uncertainty smoothly at \textbf{fixed, guaranteed $1-\alpha=90\%$ coverage}---turning calibration into an exact efficiency metric.}
+  \end{minipage}
+}
+
+% ======================================================================
+% SLIDE 3: ACT I — SPLIT CP & EXPERIMENT 1 (THEOREM 1 VERIFICATION)
+% ======================================================================
+\makeslide{Act I $\cdot$ Statistical Foundation}{Split Conformal Prediction: Exact Finite-Sample Verification (Exp.\ 1)}{%
+  \begin{minipage}[c]{12.43in}
+    \slidebox{12.43in}{SteelBlue}{LightBlueBg}{Theorem 1 (Finite-Sample Validity \& Beta Law) --- Assuming Only Exchangeability}{%
+      Set $\qhat = S_{(\lceil (n+1)(1-\alpha)\rceil)}$ on calibration scores $S_i = s(X_i, Y_i)$ and output $C(X) = \{y : s(X,y) \le \qhat\}$. Then:
+      \vspace{-0.06in}
+      \[
+        1-\alpha \;\le\; \P\bigl(Y_{n+1} \in C(X_{n+1})\bigr) \;<\; 1-\alpha + \frac{1}{n+1} \;\;\text{(if tie-free)},
+        \qquad
+        P_{\mathrm{cal}} = \P(Y_{n+1} \in C \mid \Dcal) \;\sim\; \mathrm{Beta}\bigl(n+1-l,\, l\bigr),\;\; l=\lfloor(n+1)\alpha\rfloor.
+      \]
+    }
+  \end{minipage}
+  \vspace{0.08in}
+  \begin{center}
+    \includegraphics[height=3.65in]{figures/fig1_exp1_bounds_and_naive.pdf}
+  \end{center}
+  \vspace{-0.08in}
+  {\small\color{DeepNavy} \textbf{Key Check:} Over $1{,}000$ random splits on \texttt{Qwen3.5-9B} ($B=4096$), empirical mean/SD matches both $\mathrm{Beta}(n+1-l,l)$ and the finite-test Beta-Binomial envelope to within \textbf{0.06 pp} ($n_{\mathrm{cal}}=50$: $90.17\pm 4.21\%$ vs.\ $90.20\pm 4.15\%$; $n_{\mathrm{cal}}=1000$: $89.99\pm 1.13\%$).}
+}
+
+% ======================================================================
+% SLIDE 4: ACT I — SCORE DESIGN, TIES & MARGINALIZED SOFTMAX (EXP 2)
+% ======================================================================
+\makeslide{Act I $\cdot$ Nonconformity Score Design}{Why Discrete Ties Break Theorem 1---and Why Marginalized Softmax Wins (Exp.\ 2)}{%
+  \begin{minipage}[t]{6.05in}
+    \slidebox{6.05in}{Vermilion}{LightRedBg}{Failure of Hard $M$-Rollout Voting (Discrete Ties)}{%
+      Hard voting takes only $M+1$ discrete values. On \texttt{9B} HY ($M=16$), $>10\%$ of true answers get $0$ votes $\Rightarrow$ $\qhat = 1.0$ $\Rightarrow$ \textbf{99.8\% coverage} (violating Thm~1 UB $90.2\%$) and trivial \textbf{$|C|=9.38$} all-option sets!}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{6.15in}
+    \slidebox{6.15in}{TealGreen}{LightGreenBg}{Proposed: Log-Space Marginalized Softmax (Proposition 1)}{%
+      $s_{\mathrm{marg}}(x,y) = -\operatorname{logsumexp}_{m=1}^M(\log \phat(y\mid x, Z^{(m)})) + \log M$.\\
+      \textbf{Continuous} (zero ties), \textbf{underflow-safe} (handles $\log \phat < -20$), and \textbf{strictly exchangeable} under any fixed rollout + soft-closing policy.}
+  \end{minipage}
+
+  \vspace{0.08in}
+  \begin{center}
+    \includegraphics[height=3.55in]{figures/fig2_exp2_scores_and_rollouts.pdf}
+  \end{center}
+  \vspace{-0.08in}
+  {\small\color{DeepNavy} \textbf{Takeaway:} Even after randomized tie-breaking restores $90.1\%$ coverage, \textbf{Marginalized Softmax} beats Randomized Hard Voting by a full option on HY ($2.32$ vs.\ $3.32$; $60.2\%$ vs.\ $11.3\%$ singletons), and $M=8$ captures \textbf{$\sim 92\%$} of the $M=16$ gain.}
+}
+
+% ======================================================================
+% SLIDE 5: ACT II — PARAMETER SCALING VS TEST-TIME REASONING (EXP 3)
+% ======================================================================
+\makeslide{Act II $\cdot$ Scaling Laws}{Parameter Scaling vs.\ Test-Time Reasoning on 10-Choice MMLU-Pro (Exp.\ 3)}{%
+  \begin{center}
+    \vspace{-0.08in}
+    \includegraphics[height=3.92in]{figures/fig3_exp3_scaling_pareto.pdf}
+  \end{center}
+  \vspace{-0.04in}
+  \begin{minipage}[t]{3.95in}
+    \slidebox{3.95in}{SteelBlue}{LightBlueBg}{1. Compute Beats $7\times$ Scale}{%
+      \texttt{4B} + CoT ($|C|=1.96$, $78.9\%$ acc.) decisively beats non-thinking \texttt{27B} ($|C|=2.53$, $67.7\%$ acc.)---same pattern on Armenian ($3.42$ vs.\ $3.58$).}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{3.95in}
+    \slidebox{3.95in}{TealGreen}{LightGreenBg}{2. Marginalization Beats $3\times$ Scale}{%
+      At $B=4096$, marginalized \texttt{9B} ($|C|=1.42$ EN, $2.32$ HY) outperforms single-pass \texttt{27B} ($|C|=1.52$ EN, $2.55$ HY).}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{4.15in}
+    \slidebox{4.15in}{Vermilion}{LightRedBg}{3. Plot Twist: Single-Pass U-Turn!}{%
+      Extending $B=2048 \to 4096$ \emph{worsens} Single-Pass LAC on \texttt{0.8B}, \texttt{4B} ($2.79\to 3.06$), \texttt{9B} EN/HY, and \texttt{27B} HY ($2.07\to 2.55$) despite higher accuracy!}
+  \end{minipage}
+}
+
+% ======================================================================
+% SLIDE 6: ACT II — INSIDE THE SINGLE-PASS U-TURN (DISCOVERY A)
+% ======================================================================
+\makeslide{Act II $\cdot$ Mechanistic Discovery}{Why Single-Pass Conformal Sets U-Turn at $B=4096$ (100$\times$ Cutoff Plunge)}{%
+  \begin{minipage}[t]{6.3in}
+    \vspace{0pt}
+    {\large\bfseries\color{NavyBlue} The Tail-Quantile Trap in Single-Pass CoT}\\[0.12in]
+    \begin{itemize}
+      \setlength{\itemsep}{8pt}
+      \item Because single-pass accuracy is $<90\%$, the calibration quantile $\qhat_{0.90}$ sits inside the distribution of \textbf{wrong reasoning traces}.
+      \item Longer single traces that go wrong \emph{self-rationalize} with escalating confidence: median error NLL triples from $2.40$ ($B=0$) $\to 4.96$ ($2\text{k}$) $\to \mathbf{8.13}$ ($4\text{k}$).
+      \item That drags $\qhat_{0.90}$ from $3.56 \to \mathbf{8.19}$, plunging the implied probability cutoff $e^{-\qhat}$ by \textbf{100$\times$} ($0.0284 \to 0.00028$)---flooding uncertain test items with extra options!
+      \item \textbf{Marginalized Softmax} breaks the trap: rollout disagreement on errors ($32.2\%$ on \texttt{9B}) rescues probability mass on $Y$, keeping $\qhat_{0.90}$ flat at $\mathbf{2.77}$ ($e^{-\qhat}=0.0625$).
+    \end{itemize}
+    \vspace{0.16in}
+    \renewcommand{\arraystretch}{1.18}
+    {\small
+    \begin{tabular}{@{}lcccc@{}}
+      \toprule
+      \textbf{\texttt{9B} EN} & \multicolumn{2}{c}{\textbf{Single-Pass LAC}} & \multicolumn{2}{c}{\textbf{Marg.\ Softmax}} \\
+      \cmidrule(lr){2-3}\cmidrule(lr){4-5}
+      \textbf{Budget $B$} & $\qhat_{0.90}$ ($e^{-\qhat}$) & $|C|$ & $\qhat_{0.90}$ ($e^{-\qhat}$) & $|C|$ \\
+      \midrule
+      \rowcolor{RowShade}
+      0    & 3.56 (0.0284) & 3.77 & 3.56 (0.0284) & 3.77 \\
+      1024 & 3.92 (0.0199) & 2.57 & 2.76 (0.0632) & 2.04 \\
+      \rowcolor{RowShade}
+      2048 & 5.63 (0.0036) & 2.23 & 2.72 (0.0661) & 1.56 \\
+      4096 & \textcolor{Vermilion}{\textbf{8.19 (0.00028)}} & \textcolor{Vermilion}{\textbf{2.35 $\uparrow$}} & \textcolor{TealGreen}{\textbf{2.77 (0.0625)}} & \textcolor{TealGreen}{\textbf{1.42 $\downarrow$}} \\
+      \bottomrule
+    \end{tabular}}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{5.7in}
+    \vspace{0pt}
+    \centering
+    \includegraphics[height=3.75in, trim=0in 0in 7.35in 0.34in, clip]{figures/fig7_discoveries.pdf}\\[0.14in]
+    \slidebox{5.7in}{NavyBlue}{LightBlueBg}{Direct Answer to Our Opening Question}{%
+      \textbf{Single-pass CoT} mixes genuine reasoning gains with exponential error overconfidence (causing a U-turn). \textbf{Multi-rollout marginalization} is required to convert test-time compute into monotonic conformal uncertainty reduction.}
+  \end{minipage}
+}
+
+% ======================================================================
+% SLIDE 7: ACT II — MARGINAL != CONDITIONAL & MONDRIAN CP (EXP 4)
+% ======================================================================
+\makeslide{Act II $\cdot$ Subgroup Validity}{Marginal $\neq$ Conditional Coverage: Disciplines \& Truncation (Exp.\ 4)}{%
+  \begin{center}
+    \vspace{-0.08in}
+    \includegraphics[height=4.02in]{figures/fig4_exp4_mondrian.pdf}
+  \end{center}
+  \vspace{-0.04in}
+  \begin{minipage}[t]{6.05in}
+    \slidebox{6.05in}{Vermilion}{LightRedBg}{Hidden 21.8 pp Discipline Disparity (Balanced 2,800 EN)}{%
+      Global Split CP hits $90.1\%$ overall on \texttt{9B} while over-covering \texttt{Math} ($98.9\%$) and under-covering \texttt{History} ($77.1\%$) and \texttt{Law} ($79.7\%$). Mondrian CP restores $89.9$--$90.3\%$ in \emph{every} discipline ($|C|: 1.45 \to 1.84$).}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{6.15in}
+    \slidebox{6.15in}{TealGreen}{LightGreenBg}{Completion Status = Zero-Label Difficulty Signal}{%
+      \texttt{All Finished} traces hit $95.5\%$ accuracy vs.\ $62.8\%$ when \texttt{All Truncated} (\texttt{9B}). Completion-aware Mondrian CP fixes truncated under-coverage ($80.7\% \to 90.0\%$ on \texttt{27B}) while \emph{shrinking} finished sets ($1.02 \to 0.94$).}
+  \end{minipage}
+}
+
+% ======================================================================
+% SLIDE 8: ACT III — LEAKAGE-FREE DESIGN & EXCHANGEABILITY SHIFTS (EXP 5A-C)
+% ======================================================================
+\makeslide{Act III $\cdot$ Armenian Study Setup}{Leakage-Free Splits \& Exchangeability Collapse Under Shifts (Exp.\ 5a--c)}{%
+  \begin{minipage}[t]{12.43in}
+    \slidebox{12.43in}{NavyBlue}{SoftBg}{Frozen SHA-256 Verified Dataset Manifest (\texttt{splits\_manifest.json}) --- Zero Leakage}{%
+      \texttt{dev50} ($50$, prompt locking, discarded) \quad $\perp$ \quad
+      \texttt{en\_eval\_nonpaired\_2800} ($200$/disc.\ $\times 14$, disjoint EN cal pool) \quad $\perp$ \quad
+      \textbf{\texttt{paired994}} ($994$ exact 1-to-1 option-aligned EN $\leftrightarrow$ HY pairs; \texttt{clean992} check excludes 2 upstream label errata IDs).}
+  \end{minipage}
+  \vspace{0.10in}
+  \begin{center}
+    \includegraphics[height=3.68in]{figures/fig5_exp5_shifts.pdf}
+  \end{center}
+  \vspace{-0.06in}
+  {\small\color{DeepNavy} \textbf{Operational Warning:} Violating exchangeability breaks Theorem~1 immediately---calibrating on STEM collapses Humanities to \textbf{67.5--78.4\%}; single-pass $B=0 \to 4096$ drops to \textbf{68--87\%}; transferring a disjoint English $\qhat_{\mathrm{EN}}$ directly to Armenian under-covers across \texttt{4B--27B} (\textbf{85.4--88.1\%}).}
+}
+
+% ======================================================================
+% SLIDE 9: ACT III — MATCHED EN <-> HY ARMENIAN UNCERTAINTY TAX (EXP 5D)
+% ======================================================================
+\makeslide{Act III $\cdot$ Matched Centerpiece}{The Matched Armenian Conformal Uncertainty Tax (\texttt{paired994})}{%
+  \begin{minipage}[t]{7.55in}
+    \vspace{0pt}
+    \centering
+    \includegraphics[height=5.20in]{figures/fig6_paired_en_hy.pdf}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{4.65in}
+    \vspace{0pt}
+    \slidebox{4.65in}{SteelBlue}{LightBlueBg}{1. Universal Tax, Compressed by Scale \& CoT}{%
+      On identical 10-choice items ($10$-fold paired OOF, all $p < 10^{-17}$):
+      \begin{itemize}
+        \setlength{\itemsep}{3pt}
+        \item \texttt{9B}: $+1.73$ ($B=0$) $\to \mathbf{+0.94}$ ($B=4096$, $-45\%$)
+        \item \texttt{27B}: $+0.94$ ($B=0$) $\to \mathbf{+0.35}$ ($B=4096$, $-62\%$)
+        \item \texttt{0.8B}: non-monotonic ceiling effect ($+0.57 \to +1.05$).
+      \end{itemize}}
+    \vspace{0.10in}
+    \slidebox{4.65in}{TealGreen}{LightGreenBg}{2. Additive Containment Geometry}{%
+      At $B=4096$, $\P(\Cen \subseteq \Chy)$ reaches \textbf{93.0\%} (\texttt{9B}) and \textbf{95.3\%} (\texttt{27B}, $78\%$ exact equality, only $1.7\%$ disjoint): Armenian inflates peripheral options rather than hallucinating disjoint beliefs.}
+    \vspace{0.10in}
+    \slidebox{4.65in}{Vermilion}{LightRedBg}{3. The Puzzle That Led to Our Big Discovery}{%
+      On \texttt{9B}, \texttt{Chemistry} ($\Delta\text{Acc}=-1.1$~pp) and \texttt{Physics} ($\Delta\text{Acc}=-0.9$~pp) have \textbf{equal accuracy} in HY and EN---yet still pay a \textbf{$+0.70$ to $+0.88$ option conformal tax}. \textbf{Why?!}}
+  \end{minipage}
+}
+
+% ======================================================================
+% SLIDE 10: ACT III — THE CLIMAX: QUANTILE CONTAGION ILLUSION
+% ======================================================================
+\makeslide{Act III $\cdot$ Headline Discovery}{The ``Quantile Contagion'' Illusion in Multilingual Conformal Prediction}{%
+  \slidebox{12.43in}{NavyBlue}{LightBlueBg}{Exact Counterfactual Identity (Zero Tuned Hyperparameters)}{%
+    Let $C_{\mathrm{HY}@\qhat_{\mathrm{EN}}} = \{y : s_{\mathrm{HY}}(X_i^{\mathrm{HY}}, y) \le \qhat_{\mathrm{EN}}\}$ evaluate Armenian scores at the \emph{English} threshold $\qhat_{\mathrm{EN}}$:
+    \vspace{-0.08in}
+    \[
+      \underbrace{|\Chy| - |\Cen|}_{\text{Total Armenian Tax } \Delta_i}
+      \;=\;
+      \underbrace{|C_{\mathrm{HY}@\qhat_{\mathrm{EN}}}| - |\Cen|}_{\text{Local Sharpness Shift (fixed } \qhat_{\mathrm{EN}}\text{)}}
+      \;+\;
+      \underbrace{|\Chy| - |C_{\mathrm{HY}@\qhat_{\mathrm{EN}}}|}_{\text{Global Quantile Contagion (}\qhat_{\mathrm{EN}} \to \qhat_{\mathrm{HY}}\text{)}}.
+    \]
+  }
+  \vspace{0.08in}
+  \begin{center}
+    \includegraphics[height=3.55in]{figures/fig8_quantile_contagion.pdf}
+  \end{center}
+  \vspace{-0.08in}
+  {\small\color{DeepNavy} \textbf{Breakthrough:} In capable models (\texttt{4B--27B}), \textbf{83.3\%--96.6\%} of the entire Armenian uncertainty tax is \textbf{Global Quantile Contagion} ($\qhat_{\mathrm{EN}}\!\to\!\qhat_{\mathrm{HY}}$ drops the probability cutoff $18\times$--$54\times$), NOT local model flatness (\texttt{27B} local shift = $+0.012$, 95\% CI $[-0.008,+0.033]$)!}
+}
+
+% ======================================================================
+% SLIDE 11: ACT III — ZERO-COMPUTE MONDRIAN CURE
+% ======================================================================
+\makeslide{Act III $\cdot$ The Statistical Cure}{Zero-Compute 2-Group Mondrian CP Eliminates 96\%--98\% of the STEM Tax}{%
+  \begin{minipage}[c]{12.43in}
+    {\large\bfseries\color{NavyBlue} Quarantining Cultural Error Tails: \texttt{Core STEM} ($n=375$) vs.\ \texttt{Non-STEM} ($n=619$)}\\[0.14in]
+    \renewcommand{\arraystretch}{1.35}
+    \resizebox{\textwidth}{!}{%
+    \begin{tabular}{@{}lccccccccc@{}}
+      \toprule
+       & & \multicolumn{3}{c}{\textbf{Tax Decomposition}} & \multicolumn{4}{c}{\textbf{Core STEM ($n=375$): Global $\to$ Mondrian}} & \textbf{Non-STEM} \\
+      \cmidrule(lr){3-5}\cmidrule(lr){6-9}
+      \textbf{Model} & $\qhat_{\mathrm{EN}}\!\to\!\qhat_{\mathrm{HY}}$ \textbf{(Cutoff)} & \textbf{Total} & \textbf{Local} & \textbf{Contagion} & \textbf{Glob.\ Tax} & \textbf{Mond.\ Tax [95\% CI]} & \textbf{Eliminated} & \textbf{Wilcox.\ $p$} & \textbf{Cov.\ G$\to$M} \\
+      \midrule
+      \rowcolor{RowShade}
+      \texttt{Qwen3.5-0.8B} & $6.39\!\to\!5.25$ ($0.3\times$)  & $+0.93$ & $+1.75$ & $-0.82$ (local fails) & $+0.65$ & $+2.00$ [$+1.77,+2.24$] & --- & $8\!\times\!10^{-38}$ & 87.6$\to$90.0\% \\
+      \texttt{Qwen3.5-4B}   & $5.28\!\to\!8.34$ ($21\times$) & $+1.38$ & $+0.23$ & \textcolor{Vermilion}{\textbf{83.3\%}} & $+0.97$ & \textcolor{TealGreen}{\textbf{+0.02 [$-$0.01,+0.05]}} & \textcolor{TealGreen}{\textbf{98.1\%}} & \textbf{0.194 (n.s.)} & 86.1$\to$89.8\% \\
+      \rowcolor{RowShade}
+      \texttt{Qwen3.5-9B}   & $2.74\!\to\!5.65$ ($18\times$) & $+0.94$ & $+0.14$ & \textcolor{Vermilion}{\textbf{84.9\%}} & $+0.69$ & \textcolor{TealGreen}{\textbf{+0.02 [$+$0.00,+0.04]}} & \textcolor{TealGreen}{\textbf{96.9\%}} & 0.046 & 87.2$\to$90.3\% \\
+      \texttt{Qwen3.5-27B}  & $1.77\!\to\!5.77$ ($54\times$) & $+0.35$ & $+0.01$ & \textcolor{Vermilion}{\textbf{96.6\%}} & $+0.27$ & \textcolor{TealGreen}{\textbf{+0.01 [$-$0.01,+0.03]}} & \textcolor{TealGreen}{\textbf{96.0\%}} & \textbf{0.248 (n.s.)} & 86.8$\to$90.3\% \\
+      \bottomrule
+    \end{tabular}}
+  \end{minipage}
+
+  \vspace{0.24in}
+  \begin{minipage}[t]{3.95in}
+    \kpicard{3.95in}{TealGreen}{LightGreenBg}{96\%--98\%}{of the Armenian Core STEM tax erased\\(\texttt{4B}: $1.03$ vs $1.05$, \texttt{27B}: $0.95$ vs $0.96$)}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{3.95in}
+    \kpicard{3.95in}{SteelBlue}{LightBlueBg}{0 Extra GPUs}{Pure statistical calibration design---\\zero fine-tuning, zero hyperparameters}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{4.1in}
+    \kpicard{4.1in}{NavyBlue}{LightBlueBg}{90\% Honest Risk}{Simultaneously repairs \texttt{Non-STEM}\\under-coverage ($86.1$--$87.2\% \to 90.0\%$)}
+  \end{minipage}
+  \vspace{0.18in}
+  {\small\color{DeepNavy} \textbf{Regime Contrast:} \texttt{0.8B} genuinely fails locally in Armenian ($+1.75$ local shift), proving Quantile Contagion is an \emph{emergent failure mode of capable multilingual LLMs} whose STEM transfers cleanly while cultural domains (\texttt{Law}, \texttt{Engineering}) lag. Invariant to 3 decimals on \texttt{clean992}.}
+}
+
+% ======================================================================
+% SLIDE 12: ACT IV — PRACTICAL DEPLOYMENT PAYOFFS (DISCOVERIES B & C)
+% ======================================================================
+\makeslide{Act IV $\cdot$ Practical Payoffs}{Two Operational Insights: English-Pivot Tax \& Selective Abstention}{%
+  \begin{minipage}[t]{6.0in}
+    \vspace{0pt}
+    \centering
+    \includegraphics[height=3.28in, trim=3.45in 0in 3.45in 0.34in, clip]{figures/fig7_discoveries.pdf}\\[0.14in]
+    \slidebox{6.0in}{Vermilion}{LightRedBg}{Discovery B: The English-Pivot Translation Tax}{%
+      \begin{itemize}
+        \setlength{\itemsep}{3pt}
+        \item \textbf{86.5--88.4\%} of Armenian traces in \texttt{4B--27B} pivot completely into English inside \texttt{<think>} (\textbf{0.0\%} pure Armenian!), adding $+6.6\%$ to $+16.9\%$ extra thinking tokens.
+        \item The $11.6$--$13.5\%$ \textbf{mixed} traces quoting Armenian terms inline score \textbf{$+6.1$ to $+12.2$~pp higher} (and $+2.44$~pp even \emph{within the same question} on \texttt{9B}, $p=0.0042$).
+      \end{itemize}}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{6.1in}
+    \vspace{0pt}
+    \centering
+    \includegraphics[height=3.28in, trim=6.88in 0in 0in 0.34in, clip]{figures/fig7_discoveries.pdf}\\[0.14in]
+    \slidebox{6.1in}{TealGreen}{LightGreenBg}{Discovery C: Singleton Selective-Abstention Gate}{%
+      \begin{itemize}
+        \setlength{\itemsep}{3pt}
+        \item Under Marginalized Softmax ($B=4096$, $\alpha=0.10$), $|C(X)|=1$ acts as an automatic, distribution-free trust gate:
+        \item \textbf{\texttt{27B} EN:} \textbf{87.5\%} auto-answered at \textbf{91.4\%} accuracy vs.\ \textbf{45.7\%} on abstained non-singletons ($45.7$~pp separation!).
+        \item \textbf{\texttt{27B} HY:} \textbf{78.5\%} auto-answered at \textbf{90.6\%} acc.\ vs.\ \textbf{52.3\%}.
+      \end{itemize}}
+  \end{minipage}
+}
+
+% ======================================================================
+% SLIDE 13: ACT IV — TAKEAWAYS, LIMITATIONS & Q&A
+% ======================================================================
+\makeslide{Act IV $\cdot$ Conclusion}{Key Statistical Takeaways, Next Step (\texttt{Ayb-0.5}), and Q\&A}{%
+  \begin{minipage}[t]{7.55in}
+    {\large\bfseries\color{NavyBlue} Four Takeaways for Applied Statistics \& LLM Deployment}\\[0.14in]
+    \slidebox{7.55in}{SteelBlue}{LightBlueBg}{1. Scoring Design Determines Whether Thinking Helps}{%
+      Single-pass post-CoT logits suffer a $100\times$ quantile plunge and \textbf{U-turn} at $B=4096$; \textbf{Log-Space Marginalized Softmax} preserves exact exchangeability, eliminates ties, and lets \texttt{4B}+CoT beat $7\times$ larger non-thinking \texttt{27B}.}
+    \vspace{0.10in}
+    \slidebox{7.55in}{TealGreen}{LightGreenBg}{2. Marginal Coverage Hides Severe Operational Risk}{%
+      Global $90\%$ CP hides $22$~pp discipline gaps (\texttt{Math} vs.\ \texttt{History/Law}), $15$~pp truncation gaps, and collapses under domain/budget/language shifts---all repairable via observable Mondrian partitions.}
+    \vspace{0.10in}
+    \slidebox{7.55in}{Vermilion}{LightRedBg}{3. Quantile Contagion Explains 83\%--97\% of the Armenian Tax}{%
+      In capable models, Armenian STEM uncertainty is mostly global spillover from cultural error tails. A zero-compute 2-group Mondrian partition \textbf{erases 96\%--98\% of the Armenian STEM tax}.}
+    \vspace{0.10in}
+    \slidebox{7.55in}{NavyBlue}{SoftBg}{4. Practical Utility Without Extra Labels}{%
+      Conformal singletons ($|C|=1$) cleanly route $78$--$88\%$ of queries to automated $91\%+$ precision answers while escalating the hard $12$--$22\%$ ($46$--$52\%$ accuracy) to human review.}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{4.55in}
+    \slidebox{4.55in}{WarmAmber}{LightRedBg}{Transparent Limitation \& Immediate Next Step}{%
+      \begin{itemize}
+        \setlength{\itemsep}{6pt}
+        \item \textbf{\texttt{Metric-AI/Ayb-0.5-\{0.8B, 4B, 9B\}}} ($B=0$ non-thinking Armenian-specialized counterparts) remain pending Hugging Face approval (\texttt{HTTP 403}).
+        \item Once approved, our frozen \texttt{splits\_manifest.json} drops \texttt{Ayb-0.5} straight into the matched $B=0$ comparison in \textbf{$<10$ GPU-minutes} (testing specialization vs.\ test-time compute!).
+        \item Two HY disciplines (\texttt{history} $n=29$, \texttt{CS} $n=33$) have smaller sample counts (flagged with bootstrap CIs).
+      \end{itemize}}
+    \vspace{0.24in}
+    \fcolorbox{NavyBlue}{DeepNavy}{%
+      \begin{minipage}[c][1.55in]{\dimexpr4.55in-2\fboxsep-2\fboxrule\relax}
+        \centering
+        {\fontsize{24}{28}\selectfont\bfseries\color{white} Thank You!}\\[0.10in]
+        {\large\color{LightBlueBg} Questions \& Discussion}\\[0.14in]
+        {\footnotesize\color{RuleGray} Full 19-page report, code \& Parquets reproducible from \texttt{splits\_manifest.json}}
+      \end{minipage}%
+    }
+  \end{minipage}
+}
+
+\end{document}

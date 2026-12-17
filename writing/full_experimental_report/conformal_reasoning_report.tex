@@ -1,0 +1,776 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=0.92in, top=0.95in, bottom=0.95in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[colorlinks=true, linkcolor=NavyBlue, citecolor=SteelBlue, urlcolor=SteelBlue]{hyperref}
+
+% Custom colors matching figure palette
+\definecolor{NavyBlue}{RGB}{27,54,93}
+\definecolor{SteelBlue}{RGB}{0,114,178}
+\definecolor{TealGreen}{RGB}{0,158,115}
+\definecolor{Vermilion}{RGB}{213,94,0}
+\definecolor{LightTint}{RGB}{241,246,251}
+\definecolor{WarmTint}{RGB}{255,247,239}
+\definecolor{RowShade}{RGB}{246,248,250}
+\definecolor{RuleGray}{RGB}{200,208,216}
+
+% Clean sans-serif headings using standard LaTeX hooks (no titlesec needed)
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{\z@}%
+  {-2.6ex \@plus -1ex \@minus -.2ex}%
+  {1.3ex \@plus .2ex}%
+  {\normalfont\Large\sffamily\bfseries\color{NavyBlue}}}
+\renewcommand\subsection{\@startsection{subsection}{2}{\z@}%
+  {-2.0ex \@plus -0.6ex \@minus -.2ex}%
+  {0.8ex \@plus .2ex}%
+  {\normalfont\large\sffamily\bfseries\color{SteelBlue}}}
+\renewcommand\subsubsection{\@startsection{subsubsection}{3}{\z@}%
+  {-1.5ex \@plus -0.4ex \@minus -.2ex}%
+  {0.5ex \@plus .2ex}%
+  {\normalfont\normalsize\sffamily\bfseries\color{NavyBlue}}}
+\makeatother
+
+% Theorem environments
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{remark}{Remark}
+
+% Shaded callout box without external packages
+\newcommand{\takeawaybox}[2]{%
+  \vspace{0.6em}\noindent
+  \fcolorbox{SteelBlue}{LightTint}{%
+    \begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+      \vspace{0.25em}
+      {\sffamily\bfseries\color{NavyBlue}#1}\par\vspace{0.25em}
+      \small #2
+      \vspace{0.25em}
+    \end{minipage}%
+  }\vspace{0.7em}%
+}
+
+\newcommand{\highlightbox}[2]{%
+  \vspace{0.6em}\noindent
+  \fcolorbox{Vermilion}{WarmTint}{%
+    \begin{minipage}{\dimexpr\textwidth-2\fboxsep-2\fboxrule\relax}
+      \vspace{0.25em}
+      {\sffamily\bfseries\color{Vermilion}#1}\par\vspace{0.25em}
+      \small #2
+      \vspace{0.25em}
+    \end{minipage}%
+  }\vspace{0.7em}%
+}
+
+% Compact math macros
+\newcommand{\E}{\mathbb{E}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Dcal}{\mathcal{D}_{\mathrm{cal}}}
+\newcommand{\Dtest}{\mathcal{D}_{\mathrm{test}}}
+\newcommand{\Cset}{C(X)}
+\newcommand{\Cen}{C_{\mathrm{EN}}}
+\newcommand{\Chy}{C_{\mathrm{HY}}}
+\newcommand{\qhat}{\hat{q}}
+\newcommand{\phat}{\hat{p}}
+\newcommand{\bbar}[1]{\overline{#1}}
+
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+\begin{document}
+
+% ======================================================================
+% TITLE HEADER
+% ======================================================================
+\begin{center}
+  {\sffamily\footnotesize\bfseries\color{SteelBlue} APPLIED STATISTICS GROUP PROJECT \quad $\cdot$ \quad EXPERIMENTAL STUDY \& STATISTICAL REPORT}\\[0.55em]
+  {\sffamily\LARGE\bfseries\color{NavyBlue} Conformal Uncertainty in Reasoning LLMs:\\[0.18em]
+  Parameter Scaling vs.\ Test-Time Reasoning Scaling\\[0.18em]
+  and the Matched Armenian Uncertainty Tax}\\[0.75em]
+  {\sffamily\normalsize Yerevan State University $\cdot$ M.Sc.\ in Applied Statistics and Data Science}\\[0.25em]
+  {\small\color{gray} Full Empirical Evaluation on 10-Choice MMLU-Pro ($N=3{,}794$) \& Matched Armenian ArmBench-LLM ($N=994$) $\cdot$ December 2026}
+\end{center}
+\vspace{-0.3em}
+\noindent\textcolor{NavyBlue}{\rule{\textwidth}{1.4pt}}
+\vspace{0.3em}
+
+% ======================================================================
+% ABSTRACT
+% ======================================================================
+\begin{abstract}
+\small\noindent When a reasoning large language model (LLM) generates a chain-of-thought (CoT) prior to answering, its post-CoT option probabilities collapse toward extreme values---frequently assigning $\phat > 0.99$ even to incorrect answers. This raises a fundamental applied-statistics question: \emph{does test-time reasoning genuinely reduce predictive uncertainty (yielding smaller distribution-free conformal prediction sets $|C(X)|$), or does it merely sharpen overconfidence---and how does scaling thinking tokens compare against scaling model parameters?}
+
+We conduct a comprehensive, leakage-locked empirical study spanning four scales of the hybrid reasoning architecture \texttt{Qwen/Qwen3.5-\{0.8B, 4B, 9B, 27B\}} across six thinking budgets ($B \in \{0, 256, 512, 1024, 2048, 4096\}$), $M \in \{8, 16\}$ independent reasoning rollouts per item, and three miscoverage levels ($\alpha \in \{0.05, 0.10, 0.20\}$) on 10-choice MMLU-Pro English ($N=3{,}794$) and ArmBench-LLM Armenian ($N=994$, matched 1-to-1 with option-aligned English counterparts). Across over $300{,}000$ scored reasoning trajectories, we establish six core findings:
+\begin{enumerate}
+  \setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}
+  \item \textbf{Post-CoT calibration collapses, while Split CP holds exact finite-sample bounds:} Naive probability thresholding degrades under CoT on every model (e.g., $86.1\% \to 83.7\%$ on \texttt{9B}) as wrong-answer confidence $>0.99$ explodes from $1.6\%$ to $58.2\%$ ($72.9\%$ on \texttt{27B}), whereas Split CP matches the theoretical $\mathrm{Beta}(n+1-l,l)$ and finite-test Beta-Binomial distributions across $n_{\mathrm{cal}} \in \{50, 200, 1000, 3000\}$.
+  \item \textbf{Marginalized Softmax resolves tie violations and beats single-pass overconfidence:} Deterministic hard $M$-voting violates Theorem~1's upper bound via discrete ties ($99.8\%$ coverage, $|C|=9.38$ on \texttt{9B} HY); even randomized tie-broken hard voting trails our continuous \emph{$1-\text{Marginalized Softmax}$} score by $1.0$ full option on HY ($3.32$ vs.\ $2.32$).
+  \item \textbf{Test-time compute beats $7\times$ parameter scaling, and marginalization beats $3\times$ scale:} \texttt{Qwen3.5-4B} with CoT ($|C|=1.96$, $78.9\%$ acc.) decisively outperforms non-thinking \texttt{Qwen3.5-27B} ($|C|=2.53$, $67.7\%$ acc.), and marginalized \texttt{9B} ($|C|=1.42$) outperforms single-pass \texttt{27B} ($|C|=1.52$).
+  \item \textbf{Marginal $\neq$ conditional validity across disciplines and truncation:} Global Split CP hides a $21.8$~pp discipline spread (\texttt{Math} $98.9\%$ vs.\ \texttt{History} $77.1\%$, \texttt{Law} $79.7\%$) and a $14.7$~pp completion-status spread (\texttt{27B}: $95.4\%$ finished vs.\ $80.7\%$ truncated); Mondrian CP restores $90\%$ validity across every stratum.
+  \item \textbf{Matched EN $\leftrightarrow$ HY Armenian Uncertainty Tax \& ``Quantile Contagion'' (\texttt{paired994}):} On identical 10-choice items, Armenian carries a universal conformal set-size penalty ($p < 10^{-17}$ everywhere), peaking at $+1.73$ options on \texttt{9B} ($B=0$) and shrinking to $+0.94$ (\texttt{9B}, $B=4096$) and $+0.35$ (\texttt{27B}, $B=4096$), with $\P(\Cen \subseteq \Chy) = 93.0$--$95.3\%$. Crucially, a counterfactual decomposition reveals that \textbf{$83.3\%$--$96.6\%$ of the entire Armenian tax in capable models (\texttt{4B--27B}) is not local model uncertainty, but \emph{global quantile contagion}} from hard non-STEM domains inflating $\qhat_{\mathrm{HY}}$ (up to $54\times$ lower cutoff on \texttt{27B}). A simple 2-group Mondrian partition (\texttt{Core STEM} vs.\ \texttt{Non-STEM}) \textbf{eliminates $96\%$--$98\%$ of the Armenian STEM tax} ($+0.97 \to +0.02$ on \texttt{4B}; $+0.69 \to +0.02$ on \texttt{9B}; $+0.27 \to +0.01$ on \texttt{27B}, $p=0.25$ n.s.) with zero retraining and exact $90\%$ coverage.
+  \item \textbf{Three additional scientific discoveries:} (A)~we uncover the exact tail mechanism causing single-pass conformal sets to \emph{U-turn} (worsen) from $B=2048 \to 4096$ via a $100\times$ drop in implied probability cutoff; (B)~we document an \emph{English-pivot translation tax} ($86.5$--$88.4\%$ of Armenian traces pivot into English, adding $+6.6\%$ to $+16.9\%$ extra tokens, while mixed Armenian-anchoring traces score $+6$ to $+12$~pp higher); and (C)~marginalized singleton sets ($|C|=1$) act as a high-precision selective abstention gate ($87.5\%$ of EN items at $91.4\%$ accuracy vs.\ $45.7\%$ on non-singletons for \texttt{27B}).
+\end{enumerate}
+\end{abstract}
+
+% ======================================================================
+% SECTION 1: INTRODUCTION & THEORY
+% ======================================================================
+\section{Introduction and Theoretical Foundations}
+
+Large language models trained with reinforcement learning for multi-step reasoning (\emph{thinking} models) achieve dramatic accuracy gains on graduate-level benchmarks by generating latent chains-of-thought $Z \in \mathcal{V}^*$ before emitting an answer $Y \in \{1,\dots,K\}$. From the standpoint of applied statistics and uncertainty quantification, however, chain-of-thought generation introduces a severe calibration pathology: once a single reasoning trace commits to an intermediate step---even a flawed algebraic manipulation or mistranslated clause---the post-CoT next-token softmax distribution $\phat(\cdot \mid X, Z)$ concentrates nearly all mass on the chosen letter. Naive probability sets constructed by accumulating options until cumulative softmax mass reaches $1-\alpha$ therefore systematically under-cover the true answer.
+
+\subsection{Split Conformal Prediction and Exact Finite-Sample Guarantees}
+
+Split Conformal Prediction (Split CP) transforms any black-box scoring model into a distribution-free prediction set $C(X) \subseteq \{1,\dots,K\}$ with rigorous finite-sample coverage guarantees requiring only \emph{exchangeability} of the calibration data $\Dcal = \{(X_i, Y_i)\}_{i=1}^{n}$ and a fresh test point $(X_{n+1}, Y_{n+1})$. Let $s: \mathcal{X} \times \{1,\dots,K\} \to \R$ be a fixed nonconformity score function (higher values indicate worse agreement between $y$ and $x$). Computing calibration scores $S_i = s(X_i, Y_i)$ for $i=1,\dots,n$ and setting
+\begin{equation}
+  \qhat \;=\; S_{(\lceil (n+1)(1-\alpha) \rceil)}, \qquad
+  C(X_{n+1}) \;=\; \bigl\{ y \in \{1,\dots,K_{n+1}\} : s(X_{n+1}, y) \le \qhat \bigr\},
+  \label{eq:split_cp}
+\end{equation}
+yields the classical finite-sample theorem of Vovk et al.\ and Lei et al.:
+
+\begin{theorem}[Finite-Sample Marginal Validity and Beta Coverage Law]
+\label{thm:split_cp}
+Suppose the calibration and test pairs $\{(X_i,Y_i)\}_{i=1}^{n+1}$ are exchangeable. Then the split conformal set $C(X_{n+1})$ in~\eqref{eq:split_cp} satisfies
+\begin{equation}
+  1 - \alpha \;\le\; \P\bigl(Y_{n+1} \in C(X_{n+1})\bigr).
+  \label{eq:thm1_lower}
+\end{equation}
+If, in addition, the calibration and test scores $S_1,\dots,S_{n+1}$ are almost surely distinct (no ties), then
+\begin{equation}
+  \P\bigl(Y_{n+1} \in C(X_{n+1})\bigr) \;<\; 1 - \alpha + \frac{1}{n+1},
+  \label{eq:thm1_upper}
+\end{equation}
+and the calibration-conditional coverage $P_{\mathrm{cal}} = \P(Y_{n+1} \in C(X_{n+1}) \mid \Dcal)$ follows an exact Beta distribution:
+\begin{equation}
+  P_{\mathrm{cal}} \;\sim\; \mathrm{Beta}(n + 1 - l,\, l), \qquad l = \lfloor (n+1)\alpha \rfloor.
+  \label{eq:beta_law}
+\end{equation}
+\end{theorem}
+
+\begin{remark}[Finite-Test Empirical Variance]
+When evaluating coverage on a finite held-out test set of size $n_{\mathrm{test}}$, the observed empirical test coverage $\hat{p}_{\mathrm{test}} = \frac{1}{n_{\mathrm{test}}}\sum_{j=1}^{n_{\mathrm{test}}} \mathbf{1}\{Y_j \in C(X_j)\}$ combines the calibration-quantile randomness $P_{\mathrm{cal}} \sim \mathrm{Beta}(a,b)$ with finite-sample test noise. Under i.i.d.\ draws, $n_{\mathrm{test}}\hat{p}_{\mathrm{test}}$ follows a $\mathrm{BetaBinomial}(n_{\mathrm{test}}, n+1-l, l)$ law whose variance satisfies $\mathrm{Var}(\hat{p}_{\mathrm{test}}) \approx \mathrm{Var}(P_{\mathrm{cal}}) + \E[P_{\mathrm{cal}}(1-P_{\mathrm{cal}})] / n_{\mathrm{test}}$. In Experiment~1 (Figure~\ref{fig:exp1}), we verify both the asymptotic $\mathrm{Beta}(n+1-l,l)$ curve and this exact finite-test Beta-Binomial envelope.
+\end{remark}
+
+\subsection{Nonconformity Score Functions and Underflow-Safe Marginalization}
+
+While any exchangeable score achieves the lower bound~\eqref{eq:thm1_lower}, the choice of $s(x,y)$ governs both tightness against the upper bound~\eqref{eq:thm1_upper} and statistical efficiency $\E[|C(X)|]$. Following our experimental plan, we evaluate four principal score families (plus randomized tie-broken variants) on the exact same saved raw log-probabilities:
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{Single-Pass Post-CoT LAC:} $s_{\mathrm{LAC}}(x,y) = 1 - \phat(y \mid x, Z^{(1)})$, or its monotonically equivalent, underflow-safe negative log-likelihood form
+  \begin{equation}
+    s_{\mathrm{NLL}}(x,y) \;=\; -\log \phat(y \mid x, Z^{(1)}).
+    \label{eq:lac_nll}
+  \end{equation}
+  Because single-pass post-CoT logits reach $\log \phat(y \mid x) < -20$ on \texttt{Qwen3.5-27B}, scoring in log-probability space prevents IEEE-754 \texttt{float64} saturation ($1.0 - \phat = 1.0$ whenever $\phat < 10^{-16}$) and preserves exact rank ordering deep into the error tail.
+  \item \textbf{Adaptive Prediction Sets (APS):} Sorting valid option probabilities $\phat_{(1)} \ge \dots \ge \phat_{(K_i)}$, deterministic APS sets $s_{\mathrm{APS}}(x,y) = \sum_{j=1}^{r(y)} \phat_{(j)}$, while randomized APS sets $s_{\mathrm{RAPS0}}(x,y) = \sum_{j=1}^{r(y)-1} \phat_{(j)} + U_i \phat_{(r(y))}$ with $U_i \sim \mathrm{Unif}(0,1)$ to eliminate empty sets and jump discontinuities.
+  \item \textbf{Hard $M$-Rollout Self-Consistency Voting:} Drawing $M$ independent reasoning traces $Z^{(1)},\dots,Z^{(M)} \stackrel{\mathrm{i.i.d.}}{\sim} \pi_\theta(\cdot \mid X)$ and taking empirical argmax frequencies $\phat_{\mathrm{vote}}(y \mid x) = \frac{1}{M}\sum_{m=1}^{M}\mathbf{1}\{\arg\max_k \phat(k \mid x, Z^{(m)}) = y\}$ yields $s_{\mathrm{vote}}(x,y) = 1 - \phat_{\mathrm{vote}}(y \mid x)$. Because $s_{\mathrm{vote}}$ takes at most $M+1$ discrete values, it produces severe ties that violate Theorem~1's upper bound~\eqref{eq:thm1_upper}. We also test randomized tie-broken voting $s_{\mathrm{vote}}(x,y) + \epsilon_{i,y}$ with $\epsilon_{i,y} \sim \mathrm{Unif}(0, 10^{-6})$.
+  \item \textbf{Proposed $1-\text{Marginalized Softmax}$ (Log-Space NLL Form):} Marginalizing the continuous post-CoT option distributions across $M$ independent rollouts,
+  \begin{align}
+    \phat_{\mathrm{marg}}(y \mid x) &\;=\; \frac{1}{M}\sum_{m=1}^{M} \phat\bigl(y \mid x, Z^{(m)}\bigr), \nonumber\\
+    s_{\mathrm{marg}}(x,y) &\;=\; -\log\phat_{\mathrm{marg}}(y \mid x) \;=\; -\operatorname{logsumexp}_{m=1}^{M}\bigl(\log \phat(y \mid x, Z^{(m)})\bigr) + \log M.
+    \label{eq:marg_nll}
+  \end{align}
+\end{enumerate}
+
+\begin{proposition}[Exchangeability Preservation Under Fixed-Policy Rollout Marginalization and Soft-Closing]
+\label{prop:exch}
+Let $\{(X_i, Y_i)\}_{i=1}^{n+1}$ be exchangeable prompt--label pairs, and suppose that for every $i \in \{1,\dots,n+1\}$, the $M$ reasoning rollouts $\mathbf{Z}_i = (Z_i^{(1)},\dots,Z_i^{(M)})$ are generated conditionally independently given $X_i$ from the exact same frozen policy $\pi_\theta(\cdot \mid X_i)$ with identical budget cap $B$, soft-closing cue, and forced-prefix logit extraction rule. Then the augmented triples $\{(X_i, \mathbf{Z}_i, Y_i)\}_{i=1}^{n+1}$---and hence the marginalized nonconformity scores $S_i = s_{\mathrm{marg}}(X_i, Y_i)$---remain exchangeable, so Theorem~\ref{thm:split_cp} holds exactly.
+\end{proposition}
+\begin{proof}
+For any permutation $\sigma$ of $\{1,\dots,n+1\}$, the joint density factors as
+\[
+  p\bigl(x_{\sigma(1)},\dots,x_{\sigma(n+1)},\, y_{\sigma(1)},\dots,y_{\sigma(n+1)}\bigr)
+  \prod_{i=1}^{n+1} \prod_{m=1}^{M} \pi_\theta\bigl(z_{\sigma(i)}^{(m)} \mid x_{\sigma(i)}\bigr).
+\]
+Exchangeability of $\{(X_i, Y_i)\}$ makes the first factor permutation-invariant, and the product of identical conditional kernels is manifestly permutation-invariant. Since $s_{\mathrm{marg}}$ applies the same deterministic measurable map to each $(X_i, \mathbf{Z}_i, Y_i)$, the resulting scores $(S_1,\dots,S_{n+1})$ are exchangeable.
+\end{proof}
+
+% ======================================================================
+% SECTION 2: EXPERIMENTAL PROTOCOL, DATASETS & HEALTH AUDIT
+% ======================================================================
+\section{Experimental Protocol, Leakage-Locked Splits, and Data Audit}
+
+\subsection{Models and Inference Configuration}
+We evaluate four scales of Alibaba's hybrid Gated Delta Network reasoning family (\texttt{Qwen/Qwen3.5} at \texttt{0.8B}, \texttt{4B}, \texttt{9B}, and \texttt{27B}) in native \texttt{bfloat16} using \texttt{vLLM 0.26.0} with language-only loading and prefix caching on NVIDIA H100 80\,GB GPUs. Each model is evaluated in non-thinking mode ($B=0$, deterministic $M=1$, thinking disabled) and thinking mode ($B_{\max}=4096$, thinking enabled, $T=0.6$, $\mathrm{top\_p}=0.95$, $\mathrm{top\_k}=20$, with $M=8$ rollouts for \texttt{0.8B/4B/27B} and $M=16$ for primary model \texttt{9B}). Intermediate budgets $B \in \{256, 512, 1024, 2048\}$ are sliced directly from the $4096$-token trajectories via batched prefills. Following our Gate~2 repetition audit, \texttt{Qwen3.5-0.8B}---which looped on $20\%$ of raw traces without penalty---uses a generation-only repetition penalty of $1.05$ (reducing loops to $4.45\%$ EN / $6.59\%$ HY) while asserting zero penalties (\texttt{repetition\_penalty=1.0}, \texttt{presence\_penalty=0.0}) during all forced-prefix answer-logit scoring passes so option letters appearing in the trace are never penalized.
+
+\paragraph{Forced-Prefix Logit Extraction \& BPE Fix.}
+Early pilot diagnostics on the Qwen3/Qwen3.5 BPE tokenizer revealed that a trailing space inside the prompt cue (\texttt{"Answer: "}) fragments the option token and collapses valid option probability mass to $10^{-6}$, whereas locking \texttt{answer\_cue = "Answer:"} followed by the ten space-prefixed tokens \texttt{" A",\dots," J"} concentrates $>99.3\%$ of next-token mass onto the valid options. If a trace naturally emits \texttt{</think>} at length $L_i < B$, we stop immediately; if it hits budget cap $B$ mid-thought, we append the soft-closing cue \emph{``Time is up.\ Based on my reasoning so far, I will give the best answer now.''} inside the think block before \texttt{</think>\textbackslash nAnswer:}. Invalid option slots ($> K_i$, where MMLU-Pro averages $9.44$ valid choices) are masked to $-\infty$ prior to log-softmax normalization.
+
+\paragraph{Status of Armenian-Specialized \texttt{Metric-AI/Ayb-0.5} Counterparts.}
+The gated repositories \texttt{Metric-AI/Ayb-0.5-\{0.8B, 4B, 9B\}} (trained exclusively without thinking mode, $B=0$) remain awaiting manual Hugging Face repository approval (\texttt{HTTP 403}) as of this report. Rather than delaying statistical analysis, we completed the entire four-scale \texttt{Qwen3.5} English and Armenian matrix; our deterministic $B=0$ runner and frozen \texttt{splits\_manifest.json} are ready for an immediate ($<10$-minute) drop-in specialization comparison once access is granted.
+
+\subsection{Leakage-Locked Dataset Manifest (\texttt{splits\_manifest.json})}
+To guarantee zero hyperparameter or cross-lingual calibration leakage, we froze a single SHA-256 verified manifest (\texttt{bc8d03ac\dots}) prior to full-scale GPU inference:
+\begin{itemize}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{Prompt Development (\texttt{dev50}, $N=50$):} Used solely during pre-sweep Gates~2--3 to lock prompts, BPE option tokens, and the \texttt{0.8B} generation penalty; permanently excluded from all evaluation splits.
+  \item \textbf{Disjoint Balanced English Pool (\texttt{en\_eval\_nonpaired\_2800}, $N=2{,}800$):} Exactly $200$ items per discipline across all $14$ MMLU-Pro disciplines, strictly disjoint from both \texttt{dev50} and \texttt{hy\_eval\_994}. Used for balanced 14-discipline Mondrian CP (Exp.~4) and leakage-free EN $\to$ HY shift calibration (Exp.~5c).
+  \item \textbf{Matched EN $\leftrightarrow$ HY Parallel Pool (\texttt{en\_paired\_994} \& \texttt{hy\_eval\_994}, $N=994$):} All $994$ clean 10-choice items from \texttt{Metric-AI/mmlu-pro-hy-test} reconciled 1-to-1 with their exact English counterparts. Our Gate~1 audit discovered $11$ items with permuted option order relative to \texttt{TIGER-Lab/MMLU-Pro} and $2$ items (\texttt{question\_id} \texttt{6252, 6491}) with upstream label errata; we extracted \texttt{en\_paired\_994} directly from the aligned English columns so all $994$ pairs share identical $(K_i, Y_i, \text{discipline})$, and report a \texttt{clean992} sensitivity check excluding those two IDs. Note that \texttt{history} ($n=29$) and \texttt{computer science} ($n=33$) fall below $n_g=40$ in HY and are flagged with bootstrap CIs.
+  \item \textbf{Combined English Evaluation (\texttt{en\_eval\_combined\_3794}, $N=3{,}794$):} Disjoint union of \texttt{en\_eval\_nonpaired\_2800} and \texttt{en\_paired\_994}.
+\end{itemize}
+
+\subsection{Extraction Health and Numerical Stability Audit}
+Table~\ref{tab:health} confirms near-ideal extraction fidelity across all eight validated Parquet files ($39$\,MiB total, zero NaNs): median option mass lies between $0.9927$ and $1.0000$, and forced-prefix argmax agrees with free-form parsed answers on $98.9$--$99.8\%$ of rollouts across \texttt{4B}, \texttt{9B}, and \texttt{27B} ($94.3$--$96.4\%$ on \texttt{0.8B}). Although \texttt{float64} saturation ($1-p_y = 1.0$) did not trigger on \texttt{Qwen3.5}, minimum single-pass log-probabilities reach $\log \phat_y = -20.3$ ($p_y \approx 1.5 \times 10^{-9}$) on \texttt{27B}, validating our decision to score exclusively in log-space (\ref{eq:lac_nll}--\ref{eq:marg_nll}). Rollout diversity on single-pass errors remains substantial ($25.3$--$64.2\%$ pairwise argmax disagreement), providing rich signal for multi-rollout marginalization.
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Extraction Health and Numerical Stability Audit at $B=4096$.} All eight Parquet tables pass strict manifest validation with near-unit option probability mass and $>94\%$ forced-vs-freeform agreement.}
+\label{tab:health}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{Model / Split} & $N$ & $M$ & \textbf{Med.\ Mass} & \textbf{FF Agree} & \textbf{Mean Tok.} & \textbf{Cap 4k} & \textbf{Loop} & $\min \log\phat_y$ & \textbf{Err.\ Disagr.} \\
+\midrule
+\rowcolor{RowShade}
+\texttt{Qwen3.5-0.8B} EN & 3,794 & 8 & 0.99743 & 96.40\% & 3,665 & 71.6\% & 4.45\% & $-15.6$ & 51.8\% \\
+\texttt{Qwen3.5-0.8B} HY & 994   & 8 & 0.99270 & 94.32\% & 4,009 & 89.8\% & 6.59\% & $-13.6$ & 64.2\% \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-4B} EN   & 3,794 & 8 & 0.99999 & 98.88\% & 2,699 & 39.6\% & 0.33\% & $-18.6$ & 38.1\% \\
+\texttt{Qwen3.5-4B} HY   & 994   & 8 & 0.99993 & 99.13\% & 3,089 & 50.9\% & 0.19\% & $-17.2$ & 39.8\% \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-9B} EN   & 3,794 & 16 & 0.99996 & 99.77\% & 2,507 & 33.8\% & 0.10\% & $-17.1$ & 32.2\% \\
+\texttt{Qwen3.5-9B} HY   & 994   & 16 & 0.99997 & 99.73\% & 2,984 & 45.2\% & 0.08\% & $-17.5$ & 36.5\% \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-27B} EN  & 3,794 & 8 & 0.99999 & 99.55\% & 2,326 & 29.0\% & 0.01\% & $-20.3$ & 25.6\% \\
+\texttt{Qwen3.5-27B} HY  & 994   & 8 & 1.00000 & 99.84\% & 2,522 & 30.9\% & 0.01\% & $-18.8$ & 25.3\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ======================================================================
+% SECTION 3: EXPERIMENT 1
+% ======================================================================
+\section{Experiment 1: Finite-Sample Bounds and Post-CoT Calibration Collapse}
+
+We first verify Theorem~\ref{thm:split_cp} across $1{,}000$ random calibration/test splits of \texttt{Qwen3.5-9B} (EN, $B=4096$, Marginalized Softmax, $\alpha=0.10$) at $n_{\mathrm{cal}} \in \{50, 200, 1000, 3000\}$, and contrast Split CP against naive probability thresholding at nominal target $1-\alpha=0.90$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_exp1_bounds_and_naive.pdf}
+  \caption{\textbf{Experiment 1.} \emph{(a)} Empirical test coverage across $1{,}000$ splits of \texttt{Qwen3.5-9B} ($B=4096$, EN) closely tracks both the conditional $\mathrm{Beta}(n+1-l,l)$ law and the exact finite-test Beta-Binomial envelope; at $n_{\mathrm{cal}}=3000$ ($n_{\mathrm{test}}=794$), finite-test binomial variance visibly dominates calibration variance. \emph{(b)} Naive APS probability thresholding collapses \emph{further} under CoT on all four models as wrong-answer confidence $>0.99$ surges up to $72.9\%$, whereas Split CP restores exact $90.0\%$ validity.}
+  \label{fig:exp1}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Experiment 1 Quantitative Verification.} \emph{Left:} Empirical vs.\ theoretical coverage mean/SD across $n_{\mathrm{cal}}$ (\texttt{Qwen3.5-9B} EN, $B=4096$, $1{,}000$ splits, $\alpha=0.10$). \emph{Right:} Naive APS coverage collapse and fraction of \emph{incorrect} answers exceeding $\phat > 0.99$ across all models (EN, $N=3{,}794$).}
+\label{tab:exp1}
+\small
+\begin{subtable}[t]{0.53\textwidth}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+$n_{\mathrm{cal}}$ & \textbf{Emp.\ Cov.} & \textbf{Beta Mean} & \textbf{Exp.\ SD} & \textbf{Thm 1 UB} & $|C|$ \\
+\midrule
+\rowcolor{RowShade}
+50    & 90.17$\pm$4.21\% & 90.20\% & 4.15\% & 91.96\% & 1.84 \\
+200   & 90.08$\pm$2.13\% & 90.05\% & 2.16\% & 90.50\% & 1.54 \\
+\rowcolor{RowShade}
+1,000 & 89.99$\pm$1.13\% & 90.01\% & 1.10\% & 90.10\% & 1.42 \\
+3,000 & 89.95$\pm$1.16\% & 90.00\% & 1.20\% & 90.03\% & 1.42 \\
+\bottomrule
+\end{tabular}%
+}
+\end{subtable}%
+\hfill
+\begin{subtable}[t]{0.45\textwidth}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Naive APS Cov.}} & \multicolumn{2}{c}{\textbf{Errors $\phat > 0.99$}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Model} & $B=0$ & $B=4096$ & $B=0$ & $B=4096$ \\
+\midrule
+\rowcolor{RowShade}
+\texttt{0.8B} & 66.7\% & 55.5\% & 0.3\% & 35.7\% \\
+\texttt{4B}   & 84.3\% & 80.5\% & 2.4\% & 64.5\% \\
+\rowcolor{RowShade}
+\texttt{9B}   & 86.1\% & 83.7\% & 1.6\% & 58.2\% \\
+\texttt{27B}  & 87.2\% & 86.5\% & 6.4\% & 72.9\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{subtable}
+\end{table}
+
+\takeawaybox{Statistical Takeaway (Experiment 1): CoT Amplifies Overconfidence, Making Conformal Calibration Essential}{%
+Enabling chain-of-thought reasoning \emph{worsens} naive calibration on every model scale: on \texttt{Qwen3.5-9B}, naive APS coverage falls from $86.1\%$ ($B=0$) to $83.7\%$ ($B=4096$) because $58.2\%$ of wrong post-CoT answers carry $>99\%$ softmax confidence (up from $1.6\%$ at $B=0$; $72.9\%$ on \texttt{27B}). Split CP eliminates this under-coverage completely, matching both the theoretical Beta mean and the finite-test Beta-Binomial standard deviation to within $0.06$~pp across all calibration sizes. Notably, small calibration sets ($n_{\mathrm{cal}}=50$) still preserve marginal validity ($90.17\%$) but suffer large split variance ($\pm 4.21\%$) and wider sets ($|C|=1.84$ vs.\ $1.42$ at $n_{\mathrm{cal}}=1000$).}
+
+% ======================================================================
+% SECTION 4: EXPERIMENT 2
+% ======================================================================
+\section{Experiment 2: Score Degeneracy, Tie-Breaking, and Rollout Saturation}
+
+Theorem~\ref{thm:split_cp}'s upper bound~\eqref{eq:thm1_upper} relies on continuous, tie-free nonconformity scores. Figure~\ref{fig:exp2} and Table~\ref{tab:exp2} compare all score families on \texttt{Qwen3.5-9B} ($B=4096$, $M=16$, $1{,}000$ 50/50 splits, $\alpha=0.10$) alongside the $M \in \{1, 2, 4, 8, 16\}$ rollout-saturation curve.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_exp2_scores_and_rollouts.pdf}
+  \caption{\textbf{Experiment 2.} \emph{(a)} Deterministic hard $M$-voting produces only $M+1=17$ distinct score levels, violating Theorem~1's upper bound at $92.4\%$ (EN) and $99.8\%$ (HY). \emph{(b)} At matched $90\%$ coverage, continuous \emph{Marginalized Softmax} achieves the tightest prediction sets on both EN ($1.42$) and HY ($2.32$), beating even randomized tie-broken hard voting ($3.32$ on HY) and randomized APS ($2.41$/$3.43$). \emph{(c)} Rollout saturation from $M=1 \to 16$ shows $M=8$ captures $\sim 92\%$ of total set-size reduction while dominating randomized hard voting at every $M$.}
+  \label{fig:exp2}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Experiment 2 Score Comparison (\texttt{Qwen3.5-9B}, $B=4096$, $M=16$, $1{,}000$ splits, $\alpha=0.10$).} Monte Carlo standard error on mean coverage is $\pm 0.03\%$ (EN) and $\pm 0.06\%$ (HY); Theorem~1 upper bounds are $90.05\%$ (EN, $n_{\mathrm{cal}}=1897$) and $90.20\%$ (HY, $n_{\mathrm{cal}}=497$).}
+\label{tab:exp2}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+ & \multicolumn{5}{c}{\textbf{English MMLU-Pro ($N=3{,}794$)}} & \multicolumn{5}{c}{\textbf{Armenian ArmBench-LLM ($N=994$)}} \\
+\cmidrule(lr){2-6}\cmidrule(lr){7-11}
+\textbf{Score Function} & \textbf{Cov.} & $|C|$ & \textbf{Empty} & \textbf{Sing.} & \textbf{Uniq.} & \textbf{Cov.} & $|C|$ & \textbf{Empty} & \textbf{Sing.} & \textbf{Uniq.} \\
+\midrule
+\rowcolor{RowShade}
+Det.\ Hard $M$-Vote     & \textcolor{Vermilion}{\textbf{92.40\%}} & 3.19 & 0.00\% & 57.0\% & 17    & \textcolor{Vermilion}{\textbf{99.79\%}} & 9.38 & 0.00\% & 0.9\%  & 17 \\
+Det.\ APS               & 90.08\% & 4.71 & 5.38\% & 10.7\% & 3,751 & 90.15\% & 5.16 & 5.11\% & 8.7\%  & 980 \\
+\rowcolor{RowShade}
+Single-Pass LAC ($-\log\phat$) & 90.09\% & 2.37 & 0.00\% & 73.4\% & 3,794 & 90.19\% & 3.38 & 0.00\% & 57.8\% & 994 \\
+Rand.\ APS ($U$-broken) & 90.09\% & 2.41 & 0.05\% & 72.9\% & 3,794 & 90.17\% & 3.43 & 0.02\% & 57.2\% & 994 \\
+\rowcolor{RowShade}
+Rand.\ Hard $M$-Vote    & 90.09\% & 1.46 & 0.00\% & 71.3\% & 3,793 & 90.14\% & 3.32 & 0.00\% & 11.3\% & 994 \\
+Rand.\ Marg.\ APS       & 90.09\% & 1.76 & 1.26\% & 70.0\% & 3,794 & 90.22\% & 2.41 & 0.42\% & 59.6\% & 994 \\
+\rowcolor{LightTint}
+\textbf{Marg.\ Softmax (Ours)} & \textbf{90.10\%} & \textbf{1.42} & \textbf{0.00\%} & \textbf{76.0\%} & \textbf{3,794} & \textbf{90.17\%} & \textbf{2.32} & \textbf{0.00\%} & \textbf{60.2\%} & \textbf{994} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Three clean statistical lessons emerge from Table~\ref{tab:exp2}:
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{Discrete ties shatter efficiency and violate the upper bound:} Because $>10\%$ of Armenian items receive zero votes for the true answer across $M=16$ rollouts, the $90$th-percentile calibration quantile of deterministic hard voting lands directly at the boundary $s_{\mathrm{vote}}=1.0$. Under the closed inclusion rule $s \le \qhat$, \emph{every} zero-vote option enters $C(X)$, inflating coverage to $99.79\%$ ($>150$ MC standard errors above the $90.20\%$ upper bound) and collapsing prediction sets to trivial all-option sets ($|C|=9.38$). At $M \le 8$, the same collapse occurs on English as well ($99.91\%$--$100.0\%$ coverage, $|C|=9.38$--$9.44$).
+  \item \textbf{Even after randomized tie-breaking, discarding continuous logits is costly:} Adding $\epsilon \sim \mathrm{Unif}(0,10^{-6})$ to hard votes restores $90.1\%$ coverage, yet on HY randomized hard voting still yields $|C|=3.32$ with only $11.3\%$ singletons---versus $|C|=2.32$ ($60.2\%$ singletons) for Marginalized Softmax---because hard voting cannot rank candidate options that receive zero majority votes. Similarly, randomized APS eliminates deterministic APS's $5.38\%$ empty-set artifact ($5.38\% \to 0.05\%$), cutting set size in half ($4.71 \to 2.41$), yet still trails Marginalized Softmax by a full option.
+  \item \textbf{Rollout saturation favors $M=8$:} On \texttt{9B}, Marginalized Softmax compresses set sizes from $2.37$ ($M=1$) $\to 1.96$ ($M=2$) $\to 1.67$ ($M=4$) $\to 1.50$ ($M=8$) $\to 1.42$ ($M=16$) on EN, and $3.37 \to 2.77 \to 2.69 \to 2.49 \to 2.32$ on HY. Thus $M=8$ achieves $92\%$ (EN) and $84\%$ (HY) of the $M=16$ gain at half the inference cost.
+\end{enumerate}
+
+% ======================================================================
+% SECTION 5: EXPERIMENT 3
+% ======================================================================
+\section{Experiment 3: Parameter Scaling vs.\ Test-Time Reasoning Scaling}
+
+We now answer the project's central trade-off question across all four model scales ($0.8\text{B} \to 27\text{B}$), six thinking budgets ($B=0 \to 4096$), and three risk tolerances ($\alpha \in \{0.05, 0.10, 0.20\}$). Figure~\ref{fig:exp3} plots mean conformal set size against realized thinking tokens and maps the accuracy--efficiency Pareto frontier; Table~\ref{tab:exp3} reports the full numerical sweep on both EN and HY.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig3_exp3_scaling_pareto.pdf}
+  \caption{\textbf{Experiment 3.} \emph{(a)} Mean set size vs.\ realized thinking tokens on EN MMLU-Pro ($\alpha=0.10$). Solid curves (Marginalized Softmax) tighten monotonically with compute, whereas dashed curves (Single-Pass LAC) exhibit a striking \emph{U-turn} from $B=2048 \to 4096$ on \texttt{0.8B}, \texttt{4B}, and \texttt{9B}. \emph{(b)} Accuracy vs.\ conformal set-size Pareto frontier: \texttt{4B}+CoT ($|C|=1.96$) decisively beats non-thinking \texttt{27B} ($2.53$), and marginalized \texttt{9B} ($1.42$) beats single-pass \texttt{27B} ($1.52$).}
+  \label{fig:exp3}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Experiment 3 Full Scaling Sweep Across Models, Budgets, and $\alpha \in \{0.05, 0.10, 0.20\}$.} Each entry reports mean realized thinking tokens, truncation rate at budget $B$, single/marginalized accuracy, and mean conformal set size $|C(X)|$ over $1{,}000$ 50/50 splits. Red entries highlight the Single-Pass U-turn from $B=2048 \to 4096$.}
+\label{tab:exp3}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrcccccccccc@{}}
+\toprule
+ & & & & \multicolumn{2}{c}{\textbf{Accuracy (\%)}} & \multicolumn{2}{c}{$\alpha=0.10$ $|C|$} & $\alpha=0.05$ & $\alpha=0.20$ \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+\textbf{Model} & \textbf{Budget $B$} & \textbf{Tok.} & \textbf{Trunc.} & \textbf{Single} & \textbf{Marg.} & \textbf{Single} & \textbf{Marg.} & \textbf{Marg.} $|C|$ & \textbf{Marg.} $|C|$ \\
+\midrule
+\multicolumn{10}{@{}l}{\sffamily\bfseries\footnotesize\color{NavyBlue} Panel A: English MMLU-Pro ($N=3{,}794$)} \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-0.8B} & 0    & 0     & 0.0\%  & 25.2 & 25.2 & 7.53 & 7.53 & 8.36 & 6.13 \\
+                      & 1024 & 1,012 & 96.5\% & 34.5 & 38.0 & 6.86 & 6.47 & 7.51 & 5.01 \\
+                      & 2048 & 1,979 & 92.0\% & 38.5 & 43.3 & 6.98 & 6.18 & 7.48 & 4.48 \\
+                      & 4096 & 3,665 & 71.6\% & 40.5 & 45.9 & \textcolor{Vermilion}{\textbf{7.47}} & 6.23 & 7.72 & 4.31 \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-4B}   & 0    & 0     & 0.0\%  & 50.3 & 50.3 & 4.43 & 4.43 & 5.62 & 2.87 \\
+                      & 1024 & 957   & 79.7\% & 68.8 & 72.9 & 3.24 & 2.60 & 4.43 & 1.32 \\
+                      & 2048 & 1,666 & 61.6\% & 75.2 & 77.1 & 2.79 & 2.11 & 3.87 & 1.09 \\
+                      & 4096 & 2,699 & 39.6\% & 77.0 & 78.9 & \textcolor{Vermilion}{\textbf{3.06}} & \textbf{1.96} & 4.03 & 1.03 \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-9B}   & 0    & 0     & 0.0\%  & 55.8 & 55.8 & 3.77 & 3.77 & 5.06 & 2.48 \\
+                      & 1024 & 961   & 77.1\% & 73.3 & 76.0 & 2.57 & 2.04 & 3.56 & 1.10 \\
+                      & 2048 & 1,616 & 54.8\% & 78.1 & 80.7 & 2.23 & 1.56 & 3.05 & 0.98 \\
+                      & 4096 & 2,507 & 33.8\% & 79.9 & 82.0 & \textcolor{Vermilion}{\textbf{2.35}} & \textbf{1.42} & 3.07 & 0.95 \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-27B}  & 0    & 0     & 0.0\%  & 67.7 & 67.7 & 2.53 & 2.53 & 3.56 & 1.58 \\
+                      & 1024 & 935   & 70.9\% & 79.5 & 81.8 & 1.87 & 1.55 & 2.82 & 0.96 \\
+                      & 2048 & 1,532 & 49.7\% & 83.5 & 84.7 & 1.57 & 1.23 & 2.31 & 0.90 \\
+                      & 4096 & 2,326 & 29.0\% & 84.8 & 85.7 & 1.52 & \textbf{1.16} & 2.46 & 0.88 \\
+\midrule
+\multicolumn{10}{@{}l}{\sffamily\bfseries\footnotesize\color{NavyBlue} Panel B: Armenian ArmBench-LLM ($N=994$)} \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-0.8B} & 0 / 4096 & 0 / 4,009 & 0 / 89.8\% & 17.1 / 26.9 & 17.1 / 32.6 & 8.18 / 7.78 & 8.18 / 7.36 & 8.87 / 8.30 & 6.98 / 6.00 \\
+\texttt{Qwen3.5-4B}   & 0 / 4096 & 0 / 3,089 & 0 / 50.9\% & 33.5 / 70.4 & 33.5 / 71.9 & 6.21 / \textcolor{Vermilion}{\textbf{4.20}} & 6.21 / 3.42 & 7.37 / 4.94 & 4.77 / 1.39 \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-9B}   & 0 / 4096 & 0 / 2,984 & 0 / 45.2\% & 43.0 / 74.8 & 43.0 / 77.1 & 5.60 / \textcolor{Vermilion}{\textbf{3.38}} & 5.60 / 2.32 & 6.80 / 4.03 & 3.65 / 1.10 \\
+\texttt{Qwen3.5-27B}  & 0 / 4096 & 0 / 2,522 & 0 / 30.9\% & 57.9 / 81.6 & 57.9 / 82.4 & 3.58 / \textcolor{Vermilion}{\textbf{2.55}} & 3.58 / 1.49 & 5.01 / 3.78 & 2.16 / 0.94 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\takeawaybox{Headline Scaling Laws (Experiment 3)}{%
+\textbf{(1) Test-time compute beats $\sim 7\times$ parameter scaling:} On EN MMLU-Pro ($\alpha=0.10$), \texttt{Qwen3.5-4B} with CoT achieves $|C|=1.96$ ($78.9\%$ accuracy), beating non-thinking \texttt{Qwen3.5-27B} ($|C|=2.53$, $67.7\%$ accuracy) by $-0.57$ options and $+11.2$~pp accuracy. On Armenian, \texttt{4B}+CoT ($|C|=3.42$, $71.9\%$) likewise edges non-thinking \texttt{27B} ($|C|=3.58$, $57.9\%$).\\[0.25em]
+\textbf{(2) Marginalization beats $3\times$ parameter scaling:} At $B=4096$, \texttt{Qwen3.5-9B} with Marginalized Softmax ($|C|=1.42$ EN, $2.32$ HY) beats the $3\times$ larger \texttt{Qwen3.5-27B} using Single-Pass LAC ($|C|=1.52$ EN, $2.55$ HY).\\[0.25em]
+\textbf{(3) Single-pass CoT suffers a pervasive $2048 \to 4096$ U-turn:} Extending reasoning from $2048 \to 4096$ \emph{worsens} Single-Pass LAC set sizes on \texttt{0.8B} ($6.98 \to 7.47$), \texttt{4B} ($2.79 \to 3.06$), \texttt{9B} EN ($2.23 \to 2.35$), \texttt{9B} HY ($3.06 \to 3.38$), and even \texttt{27B} HY ($2.07 \to 2.55$) despite higher accuracy---a paradox we dissect mechanistically in Section~\ref{sec:discoveries}.}
+
+% ======================================================================
+% SECTION 6: EXPERIMENT 4
+% ======================================================================
+\section{Experiment 4: Subgroup Conditional Coverage and Mondrian CP}
+
+Theorem~\ref{thm:split_cp} guarantees only \emph{marginal} coverage averaged over the entire prompt distribution. We audit subgroup conditional coverage across two practically critical, test-time observable partitions: (a)~all $14$ academic disciplines on the strictly balanced \texttt{en\_eval\_nonpaired\_2800} split ($n_g=200$ per discipline, $1{,}000$ stratified 50/50 splits), and (b)~trace completion status at $B=4096$ (\texttt{All Finished}: $0\%$ of rollouts truncated; \texttt{Mixed}: partial truncation; \texttt{All Truncated}: $100\%$ of rollouts hit the $4096$ token cap).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_exp4_mondrian.pdf}
+  \caption{\textbf{Experiment 4.} \emph{(a)} Across $14$ balanced disciplines on \texttt{Qwen3.5-9B} ($B=4096$), Global Split CP hits $90.1\%$ overall while severely under-covering \texttt{History} ($77.1\%$) and \texttt{Law} ($79.7\%$) and over-covering \texttt{Math} ($98.9\%$). Mondrian CP restores every discipline to $89.9$--$90.3\%$ at a modest overall set-size cost ($1.45 \to 1.84$). \emph{(b)} Completion status exposes a $>32$~pp accuracy cliff; Global CP under-covers truncated items down to $80.7\%$ (\texttt{27B}), which Mondrian CP completely repairs.}
+  \label{fig:exp4}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Experiment 4: Completion-Status Stratification and Mondrian Repair ($B=4096$, EN $N=3{,}794$, Marginalized Softmax, $\alpha=0.10$).} Because completion status is observable at test time without knowing $Y$, completion-aware Mondrian CP is directly deployable---tightening sets on the majority finished items while widening strictly on truncated items.}
+\label{tab:exp4}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+\textbf{Model} & \textbf{Completion Stratum} & $n_g$ & \textbf{Acc.} & \textbf{Glob.\ Cov.} & \textbf{Glob.\ $|C|$} & \textbf{Mond.\ Cov.} & \textbf{Mond.\ $|C|$} \\
+\midrule
+\rowcolor{RowShade}
+\texttt{Qwen3.5-4B}  & All Finished (0\% trunc.)  & 1,579 & 94.6\% & 95.2\% & 1.03 & 89.9\% & \textbf{0.94} \\
+                     & Mixed Truncated            & 1,350 & 73.3\% & \textcolor{Vermilion}{84.4\%} & 1.68 & 90.1\% & 3.48 \\
+                     & All Truncated (100\%)      & 865   & 58.7\% & 89.4\% & 4.11 & 90.0\% & 4.34 \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-9B}  & All Finished (0\% trunc.)  & 1,744 & 95.5\% & 95.9\% & 1.03 & 90.0\% & \textbf{0.94} \\
+                     & Mixed Truncated            & 1,410 & 74.1\% & \textcolor{Vermilion}{84.4\%} & 1.45 & 90.2\% & 2.56 \\
+                     & All Truncated (100\%)      & 640   & 62.8\% & \textcolor{Vermilion}{86.5\%} & 2.43 & 89.9\% & 3.00 \\
+\rowcolor{RowShade}
+\texttt{Qwen3.5-27B} & All Finished (0\% trunc.)  & 2,154 & 94.8\% & 95.4\% & 1.02 & 90.1\% & \textbf{0.94} \\
+                     & Mixed Truncated            & 998   & 77.8\% & \textcolor{Vermilion}{84.4\%} & 1.22 & 90.0\% & 2.03 \\
+                     & All Truncated (100\%)      & 642   & 67.4\% & \textcolor{Vermilion}{80.7\%} & 1.56 & 90.0\% & 3.17 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Discipline \& Completion Insights.}
+On balanced \texttt{en\_eval\_nonpaired\_2800}, Global CP's $90.1\%$ marginal average masks a $21.8$~pp discipline gap on \texttt{9B} (\texttt{Math} $98.9\%$, \texttt{Physics} $95.6\%$, \texttt{Biology} $95.5\%$ vs.\ \texttt{History} $77.1\%$, \texttt{Law} $79.7\%$, \texttt{Philosophy} $86.6\%$) and a persistent $19.7$~pp gap even on \texttt{27B} (\texttt{Math} $98.6\%$ vs.\ \texttt{History} $78.9\%$, \texttt{Law} $81.1\%$). Mondrian CP restores $89.9$--$90.3\%$ conditional validity in every single discipline at an overall set-size cost of $+0.39$ options on \texttt{9B} ($1.45 \to 1.84$) and just $+0.26$ on \texttt{27B} ($1.20 \to 1.46$), actively \emph{shrinking} STEM sets (\texttt{Math}: $1.23 \to 0.91$, \texttt{Physics}: $1.32 \to 0.98$) while expanding ambiguous humanities sets (\texttt{Law}: $1.81 \to 4.71$). Analogously, Table~\ref{tab:exp4} reveals that multi-rollout truncation is a remarkably sharp zero-label difficulty signal: \texttt{All Finished} items achieve $94.6$--$95.5\%$ accuracy across \texttt{4B--27B} versus $58.7$--$67.4\%$ when \texttt{All Truncated}. Completion-aware Mondrian CP eliminates severe under-coverage on truncated items ($80.7\% \to 90.0\%$ on \texttt{27B}) while tightening sets on finished prompts ($1.02 \to 0.94$).
+
+% ======================================================================
+% SECTION 7: EXPERIMENT 5A-C (EXCHANGEABILITY SHIFTS)
+% ======================================================================
+\section{Experiment 5a--c: Breaking Exchangeability (Domain, Budget, and Language)}
+
+When deployment prompts depart from the calibration distribution, exchangeability fails and Theorem~\ref{thm:split_cp} ceases to hold. We quantify three operational distribution shifts across all four models (Figure~\ref{fig:exp5} and Table~\ref{tab:exp5_shifts}):
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{Domain Shift (STEM $\leftrightarrow$ Humanities):} Using \texttt{en\_eval\_nonpaired\_2800}, calibrating strictly on STEM ($n=1{,}000$: \texttt{math, physics, chemistry, engineering, computer science}) and testing on Humanities ($n=800$: \texttt{history, philosophy, law, psychology}) causes severe under-coverage down to $67.5\%$ (\texttt{0.8B}), $74.0\%$ (\texttt{4B}), $75.1\%$ (\texttt{9B}), and $78.4\%$ (\texttt{27B}). Reversing the direction over-covers at $97.8$--$99.4\%$ with $2$--$3\times$ bloated sets ($|C|=3.30$ vs.\ $1.11$ on \texttt{9B}).
+  \item \textbf{Budget Shift (No-Think $B=0 \leftrightarrow$ Think $B=4096$):} Under Single-Pass LAC, calibrating at $B=0$ and deploying at $B=4096$ drops coverage to $68.5\%$ (\texttt{0.8B}), $81.6\%$ (\texttt{4B}), $84.6\%$ (\texttt{9B}), and $86.9\%$ (\texttt{27B}), while calibrating at $B=4096$ and deploying at $B=0$ explodes coverage to $98.4$--$99.9\%$! Remarkably, \textbf{Marginalized Softmax cushions the $0 \to 4096$ shift} ($89.5\%$ on \texttt{4B}, $91.5\%$ on \texttt{9B}, $91.1\%$ on \texttt{27B}) because its quantile $\qhat_{0.90}$ remains stable across budgets, though the reverse $4096 \to 0$ shift still drops to $83.5\%$ (\texttt{9B}) and $81.3\%$ (\texttt{27B}).
+  \item \textbf{Leakage-Free Language Shift (Disjoint EN $2{,}800 \leftrightarrow$ HY $994$):} Calibrating strictly on the $2{,}800$ English questions with zero question-ID overlap against Armenian and deploying on HY drops coverage below $90\%$ across all capable models ($85.4\%$ on \texttt{4B}, $87.2\%$ on \texttt{9B}, $88.1\%$ on \texttt{27B} at $B=4096$; $85.8\%$ on \texttt{9B} at $B=0$). Conversely, calibrating on HY and testing on EN over-covers ($91.7$--$92.7\%$).
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig5_exp5_shifts.pdf}
+  \caption{\textbf{Experiment 5a--c.} Coverage collapse under three real-world exchangeability violations at $\alpha=0.10$: \emph{(a)} calibrating on STEM collapses Humanities coverage to $67.5$--$78.4\%$; \emph{(b)} single-pass budget shift ($B=0 \to 4096$) drops coverage to $68$--$87\%$, partially cushioned by Marginalized Softmax; \emph{(c)} transferring a disjoint English calibration quantile directly to Armenian under-covers across \texttt{4B--27B} ($85.4$--$88.1\%$).}
+  \label{fig:exp5}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Experiment 5a--c Exchangeability Shift Summary ($\alpha=0.10$, Marginalized Softmax except where noted).} Values report empirical test coverage and mean set size $|C(X)|$.}
+\label{tab:exp5_shifts}
+\footnotesize
+\setlength{\tabcolsep}{3.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Domain ($B=4096$)}} & \multicolumn{3}{c}{\textbf{Budget Shift ($0 \leftrightarrow 4096$)}} & \multicolumn{2}{c}{\textbf{Language ($B=4096$)}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-6}\cmidrule(lr){7-8}
+\textbf{Model} & \textbf{STEM$\to$Hum} & \textbf{Hum$\to$STEM} & \textbf{S: $0\to 4$k} & \textbf{M: $0\to 4$k} & \textbf{M: $4$k$\to 0$} & \textbf{EN$\to$HY} & \textbf{HY$\to$EN} \\
+\midrule
+\rowcolor{RowShade}
+\texttt{0.8B} & \textcolor{Vermilion}{67.5\%} (3.84) & 99.4\% (8.67) & \textcolor{Vermilion}{68.5\%} & \textcolor{Vermilion}{84.3\%} (5.04) & 97.3\% (8.76) & 94.7\% (8.21) & \textcolor{Vermilion}{85.3\%} \\
+\texttt{4B}   & \textcolor{Vermilion}{74.0\%} (1.31) & 97.9\% (3.98) & \textcolor{Vermilion}{81.6\%} & 89.5\% (1.77) & 93.6\% (5.31) & \textcolor{Vermilion}{85.4\%} (2.11) & 92.2\% \\
+\rowcolor{RowShade}
+\texttt{9B}   & \textcolor{Vermilion}{75.1\%} (1.11) & 98.5\% (3.30) & \textcolor{Vermilion}{84.6\%} & 91.5\% (1.62) & \textcolor{Vermilion}{83.5\%} (2.80) & \textcolor{Vermilion}{87.2\%} (1.57) & 92.7\% \\
+\texttt{27B}  & \textcolor{Vermilion}{78.4\%} (1.00) & 97.8\% (2.81) & \textcolor{Vermilion}{86.9\%} & 91.1\% (1.27) & \textcolor{Vermilion}{81.3\%} (1.68) & \textcolor{Vermilion}{88.1\%} (1.22) & 91.7\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ======================================================================
+% SECTION 8: MUST-HAVE MATCHED EN <-> HY CONFORMAL SET COMPARISON
+% ======================================================================
+\section{Matched English--Armenian Conformal Set Study (\texttt{paired994})}
+\label{sec:paired_en_hy}
+
+Comparing aggregate metrics across distinct English and Armenian question pools conflates language difficulty with topical mix. To isolate the exact cross-lingual uncertainty cost, we match every one of the $N=994$ Armenian items in \texttt{Metric-AI/mmlu-pro-hy-test} 1-to-1 with its option-aligned English counterpart $(X_i^{\mathrm{EN}}, X_i^{\mathrm{HY}})$ sharing identical question ID, discipline, valid option count $K_i$, and ground-truth label $Y_i$.
+
+\subsection{Paired Leak-Free Calibration Design}
+To construct leak-free conformal sets $\Cen(X_i^{\mathrm{EN}})$ and $\Chy(X_i^{\mathrm{HY}})$ for the exact same held-out questions while preserving $90\%$ marginal coverage in each language separately, we run two complementary protocols:
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{10-Fold Paired Cross-Conformal Evaluation (Item-Level Geometry):} Partition the $994$ matched IDs into $10$ shared folds; for each fold $f$, calibrate $\qhat_{\mathrm{EN}}^{(-f)}$ on the $9$ remaining English folds and $\qhat_{\mathrm{HY}}^{(-f)}$ on the exact same $9$ Armenian folds, yielding held-out prediction sets for all $994$ matched pairs. This enables exact paired item-level differences
+  \begin{equation}
+    \Delta_i \;=\; \bigl|\Chy(X_i^{\mathrm{HY}})\bigr| \;-\; \bigl|\Cen(X_i^{\mathrm{EN}})\bigr|, \qquad
+    \bbar{\Delta} \;=\; \frac{1}{994}\sum_{i=1}^{994} \Delta_i \quad \text{(``Armenian Uncertainty Tax'')},
+    \label{eq:hy_tax}
+  \end{equation}
+  paired Wilcoxon signed-rank tests, $5{,}000$-resample bootstrap $95\%$ CIs, and set-geometry overlap metrics: Jaccard similarity $J_i = |\Cen \cap \Chy|/|\Cen \cup \Chy|$, subset containment $\P(\Cen \subseteq \Chy)$, exact set equality $\P(\Cen = \Chy)$, disjointness $\P(\Cen \cap \Chy = \emptyset)$, and joint coverage $\P(Y_i \in \Cen \cap \Chy)$.
+  \item \textbf{1,000 Paired 50/50 Splits \& \texttt{clean992} Sensitivity Audit:} We verify that 1,000 random paired 50/50 splits agree with 10-fold cross-conformal means within $\pm 0.02$ options, and that removing the $2$ upstream label-errata items (\texttt{6252, 6491}) shifts $\bbar{\Delta}$ by $<0.03$ options across all four models (\texttt{0.8B}: $+0.930 \to +0.923$; \texttt{4B}: $+1.378 \to +1.398$; \texttt{9B}: $+0.942 \to +0.972$; \texttt{27B}: $+0.353 \to +0.336$).
+\end{enumerate}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_paired_en_hy.pdf}
+  \caption{\textbf{Matched EN $\leftrightarrow$ HY Conformal Set Comparison (\texttt{paired994}, $\alpha=0.10$, Marginalized Softmax).} \emph{(a)} The paired Armenian Uncertainty Tax $\E[|\Chy|-|\Cen|]$ is strictly positive across every model and budget ($p < 10^{-17}$), yet reasoning and parameter scaling slash the tax from $+1.73$ (\texttt{9B}, $B=0$) down to $+0.94$ (\texttt{9B}, $B=4096$) and $+0.35$ (\texttt{27B}, $B=4096$). \emph{(b)} At $B=4096$, $\Cen \subseteq \Chy$ holds on $93.0\%$ (\texttt{9B}) and $95.3\%$ (\texttt{27B}) of identical prompts. \emph{(c)} Discipline breakdown reveals severe heterogeneity: \texttt{Law} ($+1.98$) and \texttt{Engineering} ($+1.95$) suffer $5\times$ larger taxes than \texttt{Economics} ($+0.37$) on \texttt{9B}. \emph{(d)} Item-level $\Delta_i$ distribution shows a strongly right-skewed Armenian expansion tail that collapses toward $\Delta_i=0$ at \texttt{27B}.}
+  \label{fig:paired}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Matched EN $\leftrightarrow$ HY Conformal Uncertainty Tax and Set Geometry on \texttt{paired994} ($\alpha=0.10$, 10-Fold Paired OOF, Marginalized Softmax).} W/E/T reports \% of matched items where HY is strictly Wider / Equal size / strictly Tighter than EN. Every paired Wilcoxon test achieves $p < 10^{-16}$.}
+\label{tab:paired_main}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrccccccccccc@{}}
+\toprule
+\textbf{Model} & $B$ & \textbf{Acc.\ EN/HY} & $|\Cen|$ & $|\Chy|$ & \textbf{Tax $\bbar{\Delta}$ [95\% CI]} & \textbf{Rel.} & \textbf{Wilcox.\ $p$} & \textbf{W / E / T (\%)} & \textbf{Jacc.} & $\Cen\!\subseteq\!\Chy$ & \textbf{Exact=} \\
+\midrule
+\rowcolor{RowShade}
+\texttt{0.8B} & 0    & 23.0 / 17.1 & 7.57 & 8.14 & $+0.57$ [$+0.44,+0.69$] & $+7.5\%$  & $1.2\!\times\!10^{-17}$ & 43 / 30 / 27 & 0.79 & 53.4\% & 18.5\% \\
+              & 1024 & 38.1 / 26.4 & 6.71 & 7.76 & $+1.05$ [$+0.91,+1.19$] & $+15.6\%$ & $1.8\!\times\!10^{-40}$ & 49 / 29 / 22 & 0.75 & 65.2\% & 21.0\% \\
+              & 4096 & 46.7 / 32.6 & 6.41 & 7.34 & $+0.93$ [$+0.76,+1.10$] & $+14.5\%$ & $6.1\!\times\!10^{-24}$ & 43 / 38 / 20 & 0.70 & 69.9\% & 34.1\% \\
+\rowcolor{RowShade}
+\texttt{4B}   & 0    & 46.5 / 33.5 & 4.68 & 6.20 & $+1.52$ [$+1.39,+1.66$] & $+32.5\%$ & $1.6\!\times\!10^{-77}$ & 59 / 31 / 10 & 0.65 & 78.6\% & 26.4\% \\
+              & 1024 & 71.9 / 64.8 & 2.59 & 4.02 & $+1.43$ [$+1.29,+1.56$] & $+55.1\%$ & $4.2\!\times\!10^{-77}$ & 52 / 42 / 6  & 0.67 & 85.2\% & 38.8\% \\
+              & 4096 & 79.4 / 71.9 & 2.02 & 3.40 & $+1.38$ [$+1.22,+1.54$] & $+68.1\%$ & $1.6\!\times\!10^{-54}$ & 39 / 55 / 6  & 0.71 & 88.2\% & 52.6\% \\
+\rowcolor{RowShade}
+\texttt{9B}   & 0    & 52.3 / 43.0 & 3.83 & 5.56 & $\mathbf{+1.73}$ [$+1.60,+1.86$] & $+45.2\%$ & $2.3\!\times\!10^{-100}$ & 69 / 24 / 7  & 0.63 & 81.5\% & 19.3\% \\
+              & 1024 & 75.8 / 69.8 & 2.03 & 3.01 & $+0.99$ [$+0.89,+1.08$] & $+48.7\%$ & $7.4\!\times\!10^{-69}$ & 47 / 48 / 5  & 0.72 & 88.6\% & 45.7\% \\
+              & 4096 & 82.7 / 77.1 & 1.38 & 2.33 & $\mathbf{+0.94}$ [$+0.83,+1.06$] & $+68.0\%$ & $7.4\!\times\!10^{-55}$ & 35 / 62 / 3  & 0.77 & \textbf{93.0\%} & 61.2\% \\
+\rowcolor{RowShade}
+\texttt{27B}  & 0    & 63.7 / 57.9 & 2.63 & 3.57 & $+0.94$ [$+0.85,+1.03$] & $+35.9\%$ & $8.4\!\times\!10^{-74}$ & 50 / 44 / 6  & 0.74 & 88.6\% & 40.8\% \\
+              & 1024 & 81.6 / 78.8 & 1.46 & 1.92 & $+0.46$ [$+0.39,+0.53$] & $+31.5\%$ & $6.1\!\times\!10^{-35}$ & 27 / 68 / 5  & 0.82 & 91.9\% & 65.5\% \\
+              & 4096 & 86.1 / 82.4 & 1.11 & 1.46 & $\mathbf{+0.35}$ [$+0.28,+0.43$] & $+31.9\%$ & $1.1\!\times\!10^{-27}$ & 18 / 80 / 2  & \textbf{0.87} & \textbf{95.3\%} & \textbf{78.0\%} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Key Findings from the Matched EN \texorpdfstring{$\leftrightarrow$}{<->} HY Comparison}
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{Reasoning and Scale Slash the Absolute Tax, Yet Relative Uncertainty Persists:} On \texttt{Qwen3.5-9B}, enabling $B=4096$ reasoning cuts the absolute Armenian uncertainty tax by $45\%$ ($+1.73 \to +0.94$ options), and scaling to \texttt{27B} cuts it a further $62\%$ down to just $+0.35$ options ($95\%$ CI $[+0.28, +0.43]$). Even at \texttt{27B}, however, the \emph{relative} tax remains $+31.9\%$ ($1.46$ vs.\ $1.11$ options; $+68.0\%$ on \texttt{9B}), meaning Armenian prompts consistently demand wider safety margins for identical $90\%$ validity.
+  \item \textbf{Non-Monotonic Divergence in Small Models (\texttt{0.8B} Ceiling Effect):} At $B=0$, \texttt{0.8B}'s tax appears artificially small ($+0.57$) only because both languages sit near the $10$-option ceiling ($7.57$ vs.\ $8.14$). Once CoT turns on, English unlocks reasoning gains faster than Armenian, widening the tax to $+1.05$ at $B=1024$ before stabilizing at $+0.93$. Thus, test-time compute initially \emph{widens} the cross-lingual uncertainty gap in capacity-starved models before narrowing it in \texttt{9B--27B}.
+  \item \textbf{Additive Containment Geometry ($\Cen \subseteq \Chy$ in $93$--$95\%$ of Prompts):} A striking geometric regularity emerges at $B=4096$: in $93.0\%$ of identical questions on \texttt{9B} and $95.3\%$ on \texttt{27B}, the English conformal set is a literal \emph{subset} of the Armenian conformal set ($\Cen \subseteq \Chy$), with $78.0\%$ exact set equality ($\Cen = \Chy$) and only $1.2$--$1.7\%$ disjoint sets ($\Cen \cap \Chy = \emptyset$). Joint coverage $\P(Y \in \Cen \cap \Chy)$ reaches $86.8\%$ (\texttt{9B}) and $87.4\%$ (\texttt{27B}). In other words, prompting in Armenian rarely causes the model to hallucinate a disjoint belief; rather, it preserves the core English hypothesis while inflating peripheral candidate options.
+  \item \textbf{Discipline Heterogeneity---Accuracy Parity Does Not Eliminate the Uncertainty Tax:} Table~\ref{tab:paired_disc} decomposes the paired tax across all $14$ disciplines. On \texttt{9B} ($B=4096$), culturally and terminologically dense fields lead the tax---led by \texttt{Law} ($+1.98$, $\Delta\text{Acc}=+20.2$~pp), \texttt{Engineering} ($+1.95$), and \texttt{Philosophy} ($+1.21$, costing $+916$ extra tokens!). Crucially, \texttt{Chemistry} ($\Delta\text{Acc}=-1.1$~pp) and \texttt{Physics} ($\Delta\text{Acc}=-0.9$~pp) show virtually \emph{identical} top-1 accuracy in Armenian and English, yet still incur a $+0.70$ to $+0.88$ option conformal tax because Armenian post-CoT distributions remain flatter and less decisive! Scaling to \texttt{27B} collapses the \texttt{Law} tax by $83\%$ ($+1.98 \to +0.33$), leaving \texttt{Engineering} ($+1.35$) as the single most persistent Armenian bottleneck.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Per-Discipline Matched Armenian Uncertainty Tax on \texttt{paired994} ($B=4096$, $\alpha=0.10$).} Asterisks (*) denote low-sample HY disciplines ($n_g < 40$). $\Delta\text{Acc} = \text{Acc}_{\mathrm{EN}} - \text{Acc}_{\mathrm{HY}}$; $\Delta\text{Tok} = L_{\mathrm{HY}} - L_{\mathrm{EN}}$.}
+\label{tab:paired_disc}
+\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrccccccc@{}}
+\toprule
+ & & \multicolumn{4}{c}{\textbf{\texttt{Qwen3.5-9B} ($B=4096$)}} & \multicolumn{3}{c}{\textbf{\texttt{Qwen3.5-27B} ($B=4096$)}} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-9}
+\textbf{Discipline} & $n_g$ & $|\Cen|$ / $|\Chy|$ & \textbf{Tax $\bbar{\Delta}_g$} [95\% CI] & $\Delta\text{Acc}$ & $\Delta\text{Tok}$ & $|\Cen|$ / $|\Chy|$ & \textbf{Tax $\bbar{\Delta}_g$} & $\Delta\text{Acc}$ \\
+\midrule
+\rowcolor{RowShade}
+Law               & 89  & 1.65 / 3.63 & $\mathbf{+1.98}$ [$+1.53,+2.44$] & $+20.2$~pp & $+228$ & 1.26 / 1.58 & $+0.33$ & $+10.1$~pp \\
+Engineering       & 80  & 2.11 / 4.06 & $\mathbf{+1.95}$ [$+1.37,+2.55$] & $+5.0$~pp  & $+206$ & 1.30 / 2.65 & $\mathbf{+1.35}$ & $+3.7$~pp \\
+\rowcolor{RowShade}
+Philosophy        & 42  & 1.31 / 2.52 & $+1.21$ [$+0.69,+1.83$] & $+14.3$~pp & $+916$ & 1.17 / 1.45 & $+0.29$ & $+11.9$~pp \\
+Other             & 77  & 1.70 / 2.86 & $+1.16$ [$+0.81,+1.53$] & $+5.2$~pp  & $+699$ & 1.13 / 1.69 & $+0.56$ & $+10.4$~pp \\
+\rowcolor{RowShade}
+Chemistry         & 95  & 1.35 / 2.23 & $+0.88$ [$+0.53,+1.33$] & $-1.1$~pp  & $+162$ & 1.08 / 1.43 & $+0.35$ & $+0.0$~pp \\
+History$^*$       & 29  & 1.21 / 2.00 & $+0.79$ [$+0.31,+1.31$] & $+17.2$~pp & $+596$ & 1.03 / 1.24 & $+0.21$ & $+3.4$~pp \\
+\rowcolor{RowShade}
+Health            & 66  & 1.29 / 2.08 & $+0.79$ [$+0.47,+1.14$] & $+7.6$~pp  & $+514$ & 1.05 / 1.23 & $+0.18$ & $+3.0$~pp \\
+Physics           & 108 & 1.25 / 1.95 & $+0.70$ [$+0.39,+1.06$] & $-0.9$~pp  & $+193$ & 1.06 / 1.32 & $+0.26$ & $+1.9$~pp \\
+\rowcolor{RowShade}
+Business          & 66  & 1.23 / 1.92 & $+0.70$ [$+0.32,+1.14$] & $+7.6$~pp  & $+563$ & 1.00 / 1.35 & $+0.35$ & $+1.5$~pp \\
+Psychology        & 66  & 1.24 / 1.86 & $+0.62$ [$+0.33,+0.95$] & $+0.0$~pp  & $+767$ & 1.09 / 1.21 & $+0.12$ & $-4.5$~pp \\
+\rowcolor{RowShade}
+Biology           & 60  & 1.25 / 1.83 & $+0.58$ [$+0.23,+1.00$] & $+1.7$~pp  & $+529$ & 1.12 / 1.30 & $+0.18$ & $+1.7$~pp \\
+Math              & 112 & 1.21 / 1.79 & $+0.58$ [$+0.29,+0.93$] & $+1.8$~pp  & $+249$ & 1.04 / 1.30 & $+0.26$ & $+0.9$~pp \\
+\rowcolor{RowShade}
+Computer Sci.$^*$ & 33  & 1.09 / 1.58 & $+0.48$ [$+0.21,+0.85$] & $+9.1$~pp  & $+549$ & 1.06 / 1.09 & $+0.03$ & $+9.1$~pp \\
+Economics         & 71  & 1.15 / 1.52 & $+0.37$ [$+0.11,+0.65$] & $+7.0$~pp  & $+665$ & 1.07 / 1.18 & $+0.11$ & $+5.6$~pp \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{The ``Quantile Contagion'' Illusion and Its Zero-Compute Mondrian Cure}
+\label{sec:quantile_contagion}
+
+Table~\ref{tab:paired_disc} raises a striking statistical puzzle: why do \texttt{Chemistry} ($\Delta\text{Acc}=-1.1$~pp) and \texttt{Physics} ($\Delta\text{Acc}=-0.9$~pp) suffer a $+0.70$ to $+0.88$ option Armenian uncertainty tax on \texttt{Qwen3.5-9B} when top-1 accuracy in Armenian already equals English?
+
+To answer this, we introduce an exact counterfactual decomposition of the paired Armenian uncertainty tax $\Delta_i = |\Chy(X_i^{\mathrm{HY}})| - |\Cen(X_i^{\mathrm{EN}})|$. Let $C_{\mathrm{HY}@\qhat_{\mathrm{EN}}}(X_i^{\mathrm{HY}}) = \{y : s_{\mathrm{HY}}(X_i^{\mathrm{HY}}, y) \le \qhat_{\mathrm{EN}}\}$ denote the counterfactual prediction set obtained by thresholding Armenian nonconformity scores at the \emph{English} conformal quantile $\qhat_{\mathrm{EN}}$. Adding and subtracting $|C_{\mathrm{HY}@\qhat_{\mathrm{EN}}}|$ yields an exact two-part identity:
+\begin{equation}
+  \underbrace{\bigl|\Chy\bigr| - \bigl|\Cen\bigr|}_{\text{Total Armenian Tax } \Delta_i}
+  \;=\;
+  \underbrace{\bigl|C_{\mathrm{HY}@\qhat_{\mathrm{EN}}}\bigr| - \bigl|\Cen\bigr|}_{\text{Local Sharpness Shift (fixed } \qhat_{\mathrm{EN}}\text{)}}
+  \;+\;
+  \underbrace{\bigl|\Chy\bigr| - \bigl|C_{\mathrm{HY}@\qhat_{\mathrm{EN}}}\bigr|}_{\text{Global Quantile Contagion (}\qhat_{\mathrm{EN}} \to \qhat_{\mathrm{HY}}\text{)}}.
+  \label{eq:contagion_decomp}
+\end{equation}
+Component~1 isolates whether the model's Armenian probability distribution is genuinely flatter or less decisive at a fixed cutoff; Component~2 isolates how much of the set expansion is caused solely by the global Armenian calibration quantile inflating from $\qhat_{\mathrm{EN}} \to \qhat_{\mathrm{HY}}$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig8_quantile_contagion.pdf}
+  \caption{\textbf{The ``Quantile Contagion'' Illusion and Its Zero-Compute Mondrian Cure (\texttt{paired994}, $B=4096$, $\alpha=0.10$).} \emph{(a)} Across capable reasoning scales (\texttt{4B}, \texttt{9B}, \texttt{27B}), $83.3\%$ to $96.6\%$ of the entire Armenian conformal uncertainty tax arises from global quantile inflation ($\qhat_{\mathrm{EN}} \to \qhat_{\mathrm{HY}}$, an $18\times$--$54\times$ cutoff drop) rather than local probability flatness. \emph{(b)} On \texttt{9B}, Core STEM disciplines (\texttt{Math}, \texttt{Physics}, \texttt{Chemistry}, \texttt{Biology}) exhibit near-zero or slightly negative local sharpness shift yet absorb massive global spillover from \texttt{Law} and \texttt{Engineering}. \emph{(c)} Decoupling Core STEM ($n=375$) from Non-STEM via 2-group Mondrian CP eliminates $96\%$--$98\%$ of the Armenian STEM tax across all three scales with exact $90\%$ coverage.}
+  \label{fig:contagion}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Quantile Contagion Decomposition and 2-Group Mondrian Cure (\texttt{paired994}, $B=4096$, $\alpha=0.10$, 10-Fold OOF).} \texttt{Core STEM} comprises \texttt{Math, Physics, Chemistry, Biology} ($n=375$); \texttt{Non-STEM} comprises the remaining 10 disciplines ($n=619$). All Core STEM Mondrian taxes are identical to 3 decimal places on \texttt{clean992}.}
+\label{tab:contagion}
+\footnotesize
+\setlength{\tabcolsep}{3.4pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+ & & \multicolumn{3}{c}{\textbf{Decomposition of Total Tax $\bbar{\Delta}$}} & \multicolumn{4}{c}{\textbf{Core STEM ($n=375$): Global $\to$ Mondrian}} & \textbf{Non-STEM} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-9}
+\textbf{Model} & $\qhat_{\mathrm{EN}}\!\to\!\qhat_{\mathrm{HY}}$ \textbf{(Ratio)} & \textbf{Total} & \textbf{Local Shift} & \textbf{Contagion (\%)} & \textbf{Glob.\ Tax} & \textbf{Mond.\ Tax [95\% CI]} & \textbf{Red.} & \textbf{Wilcox.\ $p$} & \textbf{Cov.\ G$\to$M} \\
+\midrule
+\rowcolor{RowShade}
+\texttt{0.8B} & $6.39\!\to\!5.25$ ($0.3\times$)  & $+0.930$ & $+1.749$ & $-0.820$ (---) & $+0.648$ & $+2.003$ [$+1.77,+2.24$] & --- & $8.4\!\times\!10^{-38}$ & 87.6$\to$90.0\% \\
+\texttt{4B}   & $5.28\!\to\!8.34$ ($21.4\times$) & $+1.378$ & $+0.230$ & $\mathbf{+1.148}$ (\textbf{83.3\%}) & $+0.968$ & $\mathbf{+0.019}$ [$-0.01,+0.05$] & \textbf{98.1\%} & $0.194$ (n.s.) & 86.1$\to$89.8\% \\
+\rowcolor{RowShade}
+\texttt{9B}   & $2.74\!\to\!5.65$ ($18.4\times$) & $+0.942$ & $+0.142$ & $\mathbf{+0.800}$ (\textbf{84.9\%}) & $+0.693$ & $\mathbf{+0.021}$ [$+0.00,+0.04$] & \textbf{96.9\%} & $0.046$ & 87.2$\to$90.3\% \\
+\texttt{27B}  & $1.77\!\to\!5.77$ ($54.2\times$) & $+0.353$ & $+0.012$ & $\mathbf{+0.341}$ (\textbf{96.6\%}) & $+0.269$ & $\mathbf{+0.011}$ [$-0.01,+0.03$] & \textbf{96.0\%} & $0.248$ (n.s.) & 86.8$\to$90.3\% \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Figure~\ref{fig:contagion} and Table~\ref{tab:contagion} expose an emergent calibration pathology of capable multilingual reasoning models:
+\begin{enumerate}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{83\%--97\% of the Armenian Tax is Global Quantile Contagion:} Across \texttt{4B}, \texttt{9B}, and \texttt{27B}, local predictive uncertainty contributes only $+0.230$ ($16.7\%$), $+0.142$ ($15.1\%$), and a statistically zero $+0.012$ ($3.4\%$, $95\%$ CI $[-0.008, +0.033]$) options! Instead, $83.3\%$ (\texttt{4B}), $84.9\%$ (\texttt{9B}), and $\mathbf{96.6\%}$ (\texttt{27B}) of the entire Armenian conformal tax comes from global quantile inflation ($\qhat_{\mathrm{EN}} = 1.77 \to \qhat_{\mathrm{HY}} = 5.77$ on \texttt{27B}, plunging the implied probability cutoff $e^{-\qhat}$ by $\mathbf{54.2\times}$ from $0.1700 \to 0.0031$). On \texttt{9B}, \texttt{Physics} ($H_{\mathrm{EN}}=0.18$ vs.\ $H_{\mathrm{HY}}=0.15$~nats) and \texttt{Chemistry} ($0.23$ vs.\ $0.21$~nats) actually have \emph{negative} local sharpness shifts ($-0.04$, $-0.06$), meaning $100\%$ of their observed tax is spillover from non-STEM error tails such as \texttt{Law} and \texttt{Engineering}. In contrast, on underpowered \texttt{0.8B}, genuine local failure dominates ($+1.749$ local shift), confirming that quantile contagion is an emergent pathology of capable models whose STEM knowledge transfers cleanly across languages while culturally dense domains lag.
+  \item \textbf{Zero-Compute 2-Group Mondrian CP Eliminates 96\%--98\% of the Armenian STEM Tax:} Separating \texttt{Core STEM} (\texttt{Math, Physics, Chemistry, Biology}, $n=375$) from \texttt{Non-STEM} ($n=619$) via a simple 2-group Mondrian calibration immediately quarantines non-STEM error tails. Across all three capable scales, the Core STEM Armenian uncertainty tax collapses to virtually zero while maintaining exact $90\%$ conditional validity:
+  \begin{itemize}
+    \setlength{\itemsep}{1pt}
+    \item \textbf{\texttt{Qwen3.5-4B}:} $+0.968 \to \mathbf{+0.019}$ options (\textbf{98.1\% eliminated}, $|\Cen|=1.03$ vs.\ $|\Chy|=1.05$, both at $90.1\%$ coverage; Wilcoxon $p=0.194$, indistinguishable from zero).
+    \item \textbf{\texttt{Qwen3.5-9B}:} $+0.693 \to \mathbf{+0.021}$ options (\textbf{96.9\% eliminated}, $|\Cen|=0.99$ vs.\ $|\Chy|=1.01$, $89.6\% / 89.9\%$ coverage), while also cutting the \emph{overall} 994-item paired tax by $41.1\%$ ($+0.942 \to +0.555$).
+    \item \textbf{\texttt{Qwen3.5-27B}:} $+0.269 \to \mathbf{+0.011}$ options (\textbf{96.0\% eliminated}, $|\Cen|=0.95$ vs.\ $|\Chy|=0.96$, both at $89.9\%$ coverage; Wilcoxon $p=0.248$, indistinguishable from zero).
+  \end{itemize}
+  Simultaneously, 2-group Mondrian CP repairs severe global under-coverage on \texttt{Non-STEM} ($86.1$--$87.2\% \to 89.8$--$90.3\%$), delivering both tighter STEM sets and honest non-STEM risk control purely through calibration design---with zero fine-tuning and zero extra GPU compute.
+\end{enumerate}
+
+% ======================================================================
+% SECTION 9: EXTRA SCIENTIFIC DISCOVERIES FOR THE GROUP PROJECT
+% ======================================================================
+\section{Additional Scientific Discoveries}
+\label{sec:discoveries}
+
+Beyond the five planned experiments, our full per-rollout log-probability archives uncovered three deeper empirical phenomena that enrich the statistical narrative of reasoning LLMs (Figure~\ref{fig:discoveries}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig7_discoveries.pdf}
+  \caption{\textbf{Three Additional Scientific Discoveries.} \emph{(a) Discovery~A:} On \texttt{Qwen3.5-9B} EN, Single-Pass LAC's $90\%$ conformal NLL threshold $\qhat_{0.90}$ soars from $3.56 \to 8.19$ (a $100\times$ plunge in implied probability cutoff from $0.028 \to 0.00028$) as longer CoT makes wrong traces exponentially more overconfident, explaining the $2048 \to 4096$ set-size U-turn; Marginalized Softmax keeps $\qhat_{0.90}$ flat at $2.72$--$2.80$. \emph{(b) Discovery~B:} On identical \texttt{paired994} items, $77$--$88\%$ of Armenian traces internally pivot into English, paying a $+6.6\%$ to $+16.9\%$ token overhead. \emph{(c) Discovery~C:} Marginalized singleton sets ($|C|=1$) provide an automatic selective-abstention gate covering $87.5\%$ of EN ($78.5\%$ of HY) items on \texttt{27B} at $91.4\%$ ($90.6\%$) accuracy versus just $45.7\%$ ($52.3\%$) on non-singletons.}
+  \label{fig:discoveries}
+\end{figure}
+
+\subsection{Discovery A: Exact Mechanism of the Single-Pass Overconfidence U-Turn}
+Why does extending thinking from $B=2048 \to 4096$ improve top-1 accuracy on \texttt{Qwen3.5-9B} EN ($78.1\% \to 79.9\%$) yet simultaneously \emph{worsen} Single-Pass LAC set sizes ($2.23 \to 2.35$, and $2.79 \to 3.06$ on \texttt{4B}; $2.07 \to 2.55$ on \texttt{27B} HY)? Figure~\ref{fig:discoveries}(a) exposes the exact quantile mechanism. Because single-pass accuracy remains below $90\%$, the $90$th-percentile calibration quantile $\qhat_{0.90}$ sits inside the distribution of \emph{erroneous} traces. As $B$ grows from $0 \to 4096$, longer reasoning traces that take a wrong turn rationalize their own mistake with escalating confidence: median negative log-likelihood $-\log\phat(Y \mid X)$ on errors triples from $2.40$ ($B=0$) $\to 4.96$ ($B=2048$) $\to 8.13$ ($B=4096$), pulling $\qhat_{0.90}$ from $3.56$ ($e^{-\qhat}=0.0284$) to $8.19$ ($e^{-\qhat}=\mathbf{0.00028}$---a $100\times$ lower probability threshold!). That ultra-permissive cutoff then forces spurious low-probability options into $C(X)$ on every uncertain test item. In stark contrast, Marginalized Softmax averages across $M$ independent paths: whenever one trace hallucinates, peer traces disagree ($32.2\%$ pairwise disagreement on errors for \texttt{9B}), rescuing probability mass on the true label and holding $\qhat_{0.90}$ rock-steady at $2.77$ ($e^{-\qhat}=0.0625$).
+
+\subsection{Discovery B: The English-Pivot Translation Tax in Armenian Reasoning}
+Inspecting internal trace language (\texttt{trace\_lang}) across all Armenian rollouts reveals a striking multilingual behavior: on \texttt{4B}, \texttt{9B}, and \texttt{27B}, $86.5$--$88.4\%$ of Armenian reasoning traces pivot completely into English inside \texttt{<think>...</think>}, $11.6$--$13.5\%$ are \texttt{mixed} (English reasoning quoting Armenian source terms inline), and \textbf{$0.0\%$ reason purely in Armenian} ($0.6\%$ on \texttt{0.8B}). On identical \texttt{paired994} prompts, this implicit mental translation imposes a systematic thinking-token overhead: $+303$ tokens ($+8.2\%$) on \texttt{0.8B}, $+366$ ($+13.4\%$) on \texttt{4B}, $+432$ ($+16.9\%$) on \texttt{9B}, and $+157$ ($+6.6\%$) on \texttt{27B}---pushing \texttt{9B}'s $4096$-cap truncation rate up by $+11.4$~pp ($33.8\%$ EN $\to 45.2\%$ HY). Remarkably, the $11.6$--$13.5\%$ \texttt{mixed} traces that anchor key Armenian terms inline achieve \emph{substantially higher rollout accuracy} than pure-English-pivot traces across every capable model: \texttt{4B} $78.7\%$ vs.\ $68.2\%$ ($+10.5$~pp), \texttt{9B} $85.7\%$ vs.\ $73.5\%$ ($+12.2$~pp), and \texttt{27B} $87.1\%$ vs.\ $81.0\%$ ($+6.1$~pp), suggesting that preserving native-script technical terms mitigates translation distortion.
+
+\subsection{Discovery C: Singleton Prediction Sets as a Selective-Abstention Gate}
+In practical deployments, a user often wants to know when to trust a model's single answer automatically versus escalate to human review. Because Marginalized Softmax produces zero empty sets and high singleton rates at $\alpha=0.10$, the event $|C(X)|=1$ acts as a distribution-free selective-abstention gate. Figure~\ref{fig:discoveries}(c) shows sharp risk separation at $B=4096$:
+\begin{itemize}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{\texttt{Qwen3.5-27B}:} Singletons cover $\mathbf{87.5\%}$ of EN questions at $\mathbf{91.4\%}$ accuracy (vs.\ $45.7\%$ on abstained non-singletons---a $45.7$~pp separation!) and $\mathbf{78.5\%}$ of HY questions at $\mathbf{90.6\%}$ accuracy (vs.\ $52.3\%$).
+  \item \textbf{\texttt{Qwen3.5-9B}:} Singletons cover $\mathbf{76.1\%}$ of EN questions at $\mathbf{91.8\%}$ accuracy (vs.\ $50.9\%$) and $\mathbf{59.9\%}$ of HY questions at $\mathbf{92.6\%}$ accuracy (vs.\ $53.9\%$).
+  \item \textbf{Single-Pass vs.\ Marginalized:} Across all capable models, Marginalized Softmax simultaneously increases singleton coverage \emph{and} improves singleton precision over Single-Pass LAC (e.g., \texttt{9B} HY: $59.9\%$ at $92.6\%$ acc.\ vs.\ $58.1\%$ at $86.9\%$ acc.).
+\end{itemize}
+
+% ======================================================================
+% SECTION 10: LIMITATIONS & CONCLUSION
+% ======================================================================
+\section{Limitations, Pending \texttt{Ayb-0.5} Extension, and Conclusion}
+
+\paragraph{Limitations and Transparent Scope.}
+First, while our experimental plan targets an Armenian specialization comparison using \texttt{Metric-AI/Ayb-0.5-\{0.8B, 4B, 9B\}} (non-thinking, $B=0$), repository access remains pending Hugging Face approval. Once approved, our locked \texttt{splits\_manifest.json} and deterministic $B=0$ pipeline will drop \texttt{Ayb-0.5} directly into Table~\ref{tab:paired_main} in under $10$ GPU-minutes, answering whether Armenian domain specialization at $B=0$ beats general-purpose thinking \texttt{Qwen3.5-9B}. Second, two disciplines in \texttt{hy\_eval\_994} (\texttt{history}, $n=29$; \texttt{computer science}, $n=33$) have limited sample counts, reflected in wider bootstrap intervals in Table~\ref{tab:paired_disc}. Third, \texttt{Qwen3.5-0.8B} required a light \texttt{repetition\_penalty=1.05} during trace generation (zeroed to $1.0$ during scoring) to prevent degenerate loops; all larger scales used unmodified default sampling.
+
+\paragraph{Conclusion.}
+Returning to our opening question: \emph{does test-time reasoning reduce conformal uncertainty, or merely sharpen overconfidence?} Our evidence reveals that the answer depends critically on \textbf{how uncertainty is scored and calibrated}. Under naive thresholding or single-pass post-CoT scoring, longer chains-of-thought dangerously inflate overconfidence---collapsing naive coverage and even causing conformal sets to U-turn upward at $B=4096$. However, when combined with our exchangeability-preserving \textbf{Marginalized Softmax} score in log-space, test-time reasoning delivers genuine, monotonic uncertainty compression so powerful that a \texttt{4B} reasoning model outperforms a $7\times$ larger non-thinking \texttt{27B} model, while shrinking the matched Armenian conformal uncertainty tax by up to $62\%$. Most strikingly, our \textbf{Quantile Contagion} decomposition proves that $83$--$97\%$ of the remaining Armenian uncertainty tax in capable models is a global calibration artifact rather than local model uncertainty---and that a zero-compute 2-group Mondrian partition erases $96$--$98\%$ of the Armenian STEM tax while restoring honest $90\%$ validity on culturally harder domains. Together, Marginalized Softmax and targeted Mondrian calibration give applied statisticians a principled, finite-sample-valid toolkit for deploying reasoning LLMs across both high- and low-resource languages.
+
+% ======================================================================
+% APPENDIX: PROVENANCE & REPRODUCIBILITY
+% ======================================================================
+\appendix
+\section{Reproducibility, Compute Provenance, and File Registry}
+
+All experiments were executed in managed Slurm jobs on H100 80\,GB GPUs with deterministic per-item rollout seeding derived via SHA-256 of $(\text{base\_seed}, \texttt{question\_id}, m)$ so sharded runs (\texttt{Qwen3.5-27B} EN) are strictly order-invariant. Table~\ref{tab:provenance} records canonical artifacts, environments, and job provenance.
+
+\begin{table}[H]
+\centering
+\caption{\textbf{Full-Sweep Provenance Manifest.} All Parquets are stored under \texttt{results/parquets/} inside the project workspace and verified against \texttt{splits\_manifest.json} (SHA-256 \texttt{bc8d03ac7388ee36\dots}).}
+\label{tab:provenance}
+\footnotesize
+\setlength{\tabcolsep}{3.8pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llllll@{}}
+\toprule
+\textbf{Model} & \textbf{Split} & \textbf{Slurm Job(s)} & $M$ & \textbf{Gen.\ / Score Pen.} & \textbf{Parquet File} \\
+\midrule
+\rowcolor{RowShade}
+\texttt{Qwen/Qwen3.5-0.8B} & EN (3,794) & \texttt{443512} & 8 & 1.05 / 1.00 & \texttt{predictions\_Qwen3p5-0p8B\_en.parquet} \\
+\texttt{Qwen/Qwen3.5-0.8B} & HY (994)   & \texttt{443812} & 8 & 1.05 / 1.00 & \texttt{predictions\_Qwen3p5-0p8B\_hy.parquet} \\
+\rowcolor{RowShade}
+\texttt{Qwen/Qwen3.5-4B}   & EN (3,794) & \texttt{443603} & 8 & 1.00 / 1.00 & \texttt{predictions\_Qwen3p5-4B\_en.parquet} \\
+\texttt{Qwen/Qwen3.5-4B}   & HY (994)   & \texttt{443812} & 8 & 1.00 / 1.00 & \texttt{predictions\_Qwen3p5-4B\_hy.parquet} \\
+\rowcolor{RowShade}
+\texttt{Qwen/Qwen3.5-9B}   & EN (3,794) & \texttt{443604} & 16 & 1.00 / 1.00 & \texttt{predictions\_Qwen3p5-9B\_en.parquet} \\
+\texttt{Qwen/Qwen3.5-9B}   & HY (994)   & \texttt{443605} & 16 & 1.00 / 1.00 & \texttt{predictions\_Qwen3p5-9B\_hy.parquet} \\
+\rowcolor{RowShade}
+\texttt{Qwen/Qwen3.5-27B}  & EN (3,794) & \texttt{443606, 443607} & 8 & 1.00 / 1.00 & \texttt{predictions\_Qwen3p5-27B\_en.parquet} \\
+\texttt{Qwen/Qwen3.5-27B}  & HY (994)   & \texttt{443813} & 8 & 1.00 / 1.00 & \texttt{predictions\_Qwen3p5-27B\_hy.parquet} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\noindent\textbf{Canonical Workspace Path:} \\
+\texttt{/mnt/weka/amkrtchyan/workspace/projects/conformal-reasoning-llm/}\\[0.25em]
+\noindent\textbf{Software Stack:} GPU inference: \texttt{vLLM 0.26.0}, \texttt{PyTorch 2.11.0+cu130}, \texttt{Transformers 5.14.1} (\texttt{VLLM\_USE\_FLASHINFER\_SAMPLER=0}). CPU analysis \& plotting: \texttt{posttraining-dev} (\texttt{NumPy}, \texttt{SciPy 1.17.1}, \texttt{PyArrow 23.0.1}, \texttt{Matplotlib 3.11.1}). Code \& archive: \path{src/run_full_analysis.py}, \path{src/make_report_figures.py}, and \path{report/analysis_results.json}.
+
+\end{document}
