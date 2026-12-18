@@ -810,41 +810,140 @@ and average prediction set size.
 \section{Empirical Results}
 \label{sec:results}
 
-\subsection{Post-Reasoning Overconfidence and Finite-Sample Validity}
+\subsection{Empirical Coverage of Naive and Conformal Prediction Sets}
 \label{sec:exp1}
 
-We begin by examining the naive prediction-set construction motivated in Section~1.1: ranking the answer options by their estimated probabilities and including options until their cumulative probability reaches $1 - \alpha = 0.90$. Intuitively, one might expect a stronger model that reasons before answering and achieves much higher classification accuracy to produce more reliable naive prediction sets. In practice, the opposite occurs.
+We begin by evaluating one of the naive approaches to
+constructing prediction sets discussed in Section~1.1,
+where the answer options are sorted in descending order
+of their estimated probabilities and included in the
+prediction set until their cumulative probability
+reaches at least $1-\alpha=0.9$.
 
-Table~\ref{tab:naive_collapse} and Figure~\ref{fig:validity}(a) compare non-thinking mode ($B = 0$) with full thinking mode ($B = 4{,}096$) across all four Qwen3.5 scales on English MMLU-Pro. Enabling chain-of-thought reasoning raises single-pass accuracy substantially on every model, by $15$ to $27$ percentage points (for instance, from $55.8\%$ to $79.9\%$ on \texttt{Qwen3.5-9B}). Yet the empirical coverage of naive $90\%$ cumulative-probability sets \emph{decreases} on every single model: from $66.7\%$ to $55.5\%$ on \texttt{0.8B}, from $84.3\%$ to $80.5\%$ on \texttt{4B}, from $86.1\%$ to $83.7\%$ on \texttt{9B} and from $87.2\%$ to $86.5\%$ on \texttt{27B}.
+Oe might expect that as the performance of the model improves, 
+the prediction sets
+constructed using this approach would become more reliable.
+To investigate whether this is the case, we compare the
+resulting prediction sets in the non-thinking ($B=0$)
+and thinking ($B=256, 512, 1024, 2048, 4096$) modes across all four Qwen3.5
+models on the English dataset.
 
-The reason becomes clear in the fourth column of Table~\ref{tab:naive_collapse}. After generating a long reasoning chain, the model places almost all probability mass on whichever option its chain-of-thought concluded, even when that reasoning contains an error. Across incorrect predictions, the fraction assigned probability above $0.99$ increases sharply once reasoning is enabled: from $1.6\%$ to $58.2\%$ on \texttt{Qwen3.5-9B} and from $6.4\%$ to $72.9\%$ on \texttt{Qwen3.5-27B}. Whenever an incorrect option receives probability above $0.90$, naive cumulative-probability thresholding stops at that single wrong class and misses the true label.
+As shown in Table~\ref{tab:naive_collapse}, enabling
+chain-of-thought reasoning increases classification
+accuracy across all four models by approximately
+15 to 27 percentage points. Interestingly, despite
+the improvement in predictive performance, the empirical
+coverage of the naive prediction sets decreases across
+all four models. For example, for Qwen3.5-9B, while
+classification accuracy increases from $55.8\%$ to
+$79.9\%$, the empirical coverage decreases from
+$86.1\%$ to $83.7\%$.
 
 \begin{table}[H]
 \centering
 \small
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Model} & \textbf{Accuracy} & \textbf{Naive 90\% cov.} & \textbf{Wrong with $\hat f > 0.99$} & \textbf{Split CP cov.} \\
- & ($B = 0 \to 4{,}096$) & ($B = 0 \to 4{,}096$) & ($B = 0 \to 4{,}096$) & ($B = 4{,}096$) \\
+\textbf{Model} & \textbf{Accuracy}
+& \textbf{Naive cov.}
+& \textbf{Confidence $>0.99$}
+& \textbf{CP cov.} \\
+ & ($B=0\to4096$)
+ & ($B=0\to4096$)
+ & ($B=0\to4096$)
+ & ($B=4096$) \\
 \midrule
-\texttt{Qwen3.5-0.8B} & $25.2\% \to 40.5\%$ & $66.7\% \to 55.5\%$ & $0.3\% \to 35.7\%$ & $90.0\%$ \\
-\texttt{Qwen3.5-4B}   & $50.3\% \to 77.0\%$ & $84.3\% \to 80.5\%$ & $2.4\% \to 64.5\%$ & $90.0\%$ \\
-\texttt{Qwen3.5-9B}   & $55.8\% \to 79.9\%$ & $86.1\% \to 83.7\%$ & $1.6\% \to 58.2\%$ & $90.0\%$ \\
-\texttt{Qwen3.5-27B}  & $67.7\% \to 84.8\%$ & $87.2\% \to 86.5\%$ & $6.4\% \to 72.9\%$ & $90.0\%$ \\
+Qwen3.5-0.8B
+& $25.2\%\to40.5\%$
+& $66.7\%\to55.5\%$
+& $0.3\%\to35.7\%$
+& $90.0\%$ \\
+Qwen3.5-4B
+& $50.3\%\to77.0\%$
+& $84.3\%\to80.5\%$
+& $2.4\%\to64.5\%$
+& $90.0\%$ \\
+Qwen3.5-9B
+& $55.8\%\to79.9\%$
+& $86.1\%\to83.7\%$
+& $1.6\%\to58.2\%$
+& $90.0\%$ \\
+Qwen3.5-27B
+& $67.7\%\to84.8\%$
+& $87.2\%\to86.5\%$
+& $6.4\%\to72.9\%$
+& $90.0\%$ \\
 \bottomrule
 \end{tabular}
-\caption{Effect of reasoning on single-pass accuracy, naive $90\%$ cumulative-probability coverage, wrong-answer overconfidence ($\hat f > 0.99$) and split conformal coverage (English MMLU-Pro, $N = 3{,}794$, $\alpha = 0.10$).}
+\caption{Classification accuracy and empirical coverage
+of naive and conformal prediction sets on the English
+dataset ($N=3794$, $\alpha=0.10$). The fourth column
+reports the proportion of incorrect predictions assigned
+an estimated probability greater than $0.99$.}
 \label{tab:naive_collapse}
 \end{table}
 
-In contrast, split conformal prediction achieves the guaranteed $90\%$ coverage across every model and every reasoning budget regardless of post-reasoning overconfidence (Figure~\ref{fig:validity}(a)). To verify the finite-sample distributional theory of Section~\ref{sec:beta_coverage}, Figure~\ref{fig:validity}(b) shows the empirical distribution of test-set coverage across $2{,}000$ random calibration--test splits of \texttt{Qwen3.5-9B} ($B = 4{,}096$) for calibration sizes $n_{\mathrm{cal}} \in \{50, 200, 1{,}000\}$, overlaid with the exact theoretical Beta-Binomial densities. Empirical means and standard deviations match theory closely across all settings: $90.17\% \pm 4.21\%$ vs.\ $90.20\% \pm 4.15\%$ at $n_{\mathrm{cal}} = 50$, $90.08\% \pm 2.13\%$ vs.\ $90.05\% \pm 2.16\%$ at $n_{\mathrm{cal}} = 200$ and $89.99\% \pm 1.13\%$ vs.\ $90.01\% \pm 1.10\%$ at $n_{\mathrm{cal}} = 1{,}000$. Even at $n_{\mathrm{cal}} = 3{,}000$ (leaving $n_{\mathrm{test}} = 794$), empirical spread ($1.16\%$) matches the exact Beta-Binomial prediction ($1.20\%$), confirming both Theorem~1 and the practical role of calibration size in controlling split-to-split variability.
+A possible explanation for this phenomenon is that
+enabling reasoning makes the model more confident in
+its predictions, even when they are incorrect.
+As shown in the fourth column of
+Table~\ref{tab:naive_collapse}, the proportion of
+incorrect predictions assigned a probability greater
+than $0.99$ increases substantially once reasoning
+is enabled. For instance, for Qwen3.5-9B, this proportion
+increases from $1.6\%$ to $58.2\%$.
+
+Whenever the model assigns a probability greater than
+$0.9$ to an incorrect answer, the naive prediction set
+consists of that answer alone and, consequently, does
+not contain the true class. Thus, an improvement in
+classification accuracy does not necessarily imply
+that the estimated probabilities become more reliable.
+
+In contrast, the empirical coverage of the conformal
+prediction sets remains approximately $90\%$ across
+all four models and reasoning budgets, as illustrated
+in Figure~\ref{fig:validity}(a).
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_validity.pdf}
-\caption{(a)~Empirical coverage of naive $90\%$ cumulative-probability sets across reasoning budgets $B$ compared with split conformal prediction on \texttt{Qwen3.5-9B} (English, $\alpha = 0.10$). (b)~Empirical coverage histograms over $2{,}000$ random splits of \texttt{Qwen3.5-9B} ($B = 4{,}096$) overlaid with exact theoretical Beta-Binomial densities for $n_{\mathrm{cal}} \in \{50, 200, 1{,}000\}$.}
+\caption{(a) Empirical coverage of naive and conformal
+prediction sets across different reasoning budgets on
+Qwen3.5-9B.
+(b) Empirical distribution of test-set coverage across
+repeated random calibration--test splits for different
+calibration sample sizes, compared with the theoretical
+Beta-Binomial distribution (English dataset, $\alpha=0.10$).}
 \label{fig:validity}
 \end{figure}
+
+We also investigate how the calibration sample size
+affects the variability of the resulting coverage,
+as discussed in Section~\ref{sec:beta_coverage}.
+For this purpose, we repeatedly divide the English
+dataset into calibration and test datasets of different
+sizes and compute the resulting empirical coverage
+using Qwen3.5-9B at $B=4096$.
+
+As shown in Figure~\ref{fig:validity}(b), the resulting
+empirical coverage values become more concentrated
+around $90\%$ as the calibration sample size increases
+from $50$ to $1000$. In particular, the standard deviation
+of empirical coverage decreases from $4.21$ to $1.13$
+percentage points, closely matching the corresponding
+theoretical values of $4.15$ and $1.10$ percentage points.
+
+Note that when further increasing the calibration
+sample size to $3000$, the remaining test dataset
+consists of only $794$ observations. Although a larger
+calibration dataset reduces the variability associated
+with the calibration threshold, a smaller test dataset
+introduces greater variability in the empirical
+estimation of coverage. This explains why the observed
+standard deviation increases slightly to $1.16$
+percentage points, in agreement with the corresponding
+theoretical value of $1.20$ percentage points.
 
 \subsection{Comparison of Nonconformity Score Functions}
 \label{sec:exp2}
