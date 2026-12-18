@@ -805,7 +805,6 @@ associated with the choice of the calibration dataset,
 we repeat the experiments using different calibration
 and test datasets and report the average coverage
 and average prediction set size.
-
 \clearpage
 \section{Empirical Results}
 \label{sec:results}
@@ -818,40 +817,36 @@ constructing prediction sets discussed in Section~1.1,
 where the answer options are sorted in descending order
 of their estimated probabilities and included in the
 prediction set until their cumulative probability
-reaches at least $1-\alpha=0.9$.
+reaches at least $1-\alpha=0.9$. We compare this approach
+with split conformal prediction across all four Qwen3.5
+models on the English dataset for different reasoning
+budgets $B\in\{0,256,512,1024,2048,4096\}$.
 
-Oe might expect that as the performance of the model improves, 
-the prediction sets
-constructed using this approach would become more reliable.
-To investigate whether this is the case, we compare the
-resulting prediction sets in the non-thinking ($B=0$)
-and thinking ($B=256, 512, 1024, 2048, 4096$) modes across all four Qwen3.5
-models on the English dataset.
+For the naive approach, we use the estimated probabilities
+obtained from a single rollout and evaluate the resulting
+prediction sets on all 3,794 English questions. 
 
-As shown in Table~\ref{tab:naive_collapse}, enabling
-chain-of-thought reasoning increases classification
-accuracy across all four models by approximately
-15 to 27 percentage points. Interestingly, despite
-the improvement in predictive performance, the empirical
-coverage of the naive prediction sets decreases across
-all four models. For example, for Qwen3.5-9B, while
-classification accuracy increases from $55.8\%$ to
-$79.9\%$, the empirical coverage decreases from
-$86.1\%$ to $83.7\%$.
+For conformal prediction, we use the Marginalized Softmax
+score introduced in Section~\ref{sec:score_functions}.
+For each model and reasoning budget, we randomly divide
+the questions into equally sized calibration and test
+datasets, repeating the procedure 1,000 times and
+reporting the average empirical coverage.
 
 \begin{table}[H]
 \centering
 \small
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Model} & \textbf{Accuracy}
+\textbf{Model}
+& \textbf{Naive acc.}
 & \textbf{Naive cov.}
-& \textbf{Confidence $>0.99$}
+& \textbf{High-conf. errors}
 & \textbf{CP cov.} \\
- & ($B=0\to4096$)
- & ($B=0\to4096$)
- & ($B=0\to4096$)
- & ($B=4096$) \\
+& ($B=0\to4096$)
+& ($B=0\to4096$)
+& ($B=0\to4096$)
+& ($B=4096$) \\
 \midrule
 Qwen3.5-0.8B
 & $25.2\%\to40.5\%$
@@ -875,58 +870,71 @@ Qwen3.5-27B
 & $90.0\%$ \\
 \bottomrule
 \end{tabular}
-\caption{Classification accuracy and empirical coverage
-of naive and conformal prediction sets on the English
-dataset ($N=3794$, $\alpha=0.10$). The fourth column
-reports the proportion of incorrect predictions assigned
-an estimated probability greater than $0.99$.}
+\caption{Classification accuracy, empirical coverage, and probability of high confidence errors
+of naive prediction sets, and empirical coverage of conformal prediction sets on the English
+dataset ($N=3794$, $\alpha=0.1$).}
 \label{tab:naive_collapse}
 \end{table}
 
+As shown in Table~\ref{tab:naive_collapse}, enabling
+chain-of-thought reasoning increases classification
+accuracy across all four models by approximately
+15 to 27 percentage points. Interestingly, despite
+the improvement in predictive performance, the empirical
+coverage of the naive prediction sets decreases across
+all four models when comparing $B=0$ and $B=4096$.
+For example, for Qwen3.5-9B, while classification
+accuracy increases from $55.8\%$ to $79.9\%$, empirical
+coverage decreases from $86.1\%$ to $83.7\%$.
+
 A possible explanation for this phenomenon is that
 enabling reasoning makes the model more confident in
-its predictions, even when they are incorrect.
+its predictions, even when they are incorrect. We define high-confidence 
+errors as the proportion of incorrect predictions assigned
+an estimated probability greater than $0.99$.
 As shown in the fourth column of
 Table~\ref{tab:naive_collapse}, the proportion of
 incorrect predictions assigned a probability greater
 than $0.99$ increases substantially once reasoning
-is enabled. For instance, for Qwen3.5-9B, this proportion
-increases from $1.6\%$ to $58.2\%$.
+is enabled. For Qwen3.5-9B, this proportion increases
+from $1.6\%$ to $58.2\%$.
 
-Whenever the model assigns a probability greater than
+Whenever the model assigns a probability of at least
 $0.9$ to an incorrect answer, the naive prediction set
-consists of that answer alone and, consequently, does
-not contain the true class. Thus, an improvement in
-classification accuracy does not necessarily imply
+consists of that answer alone and, consequently,
+does not contain the true class. Thus, an improvement
+in classification accuracy does not necessarily imply
 that the estimated probabilities become more reliable.
 
 In contrast, the empirical coverage of the conformal
 prediction sets remains approximately $90\%$ across
-all four models and reasoning budgets, as illustrated
-in Figure~\ref{fig:validity}(a).
+all four models at $B=4096$. Moreover, as shown in
+Figure~\ref{fig:validity}(a), conformal prediction
+maintains approximately $90\%$ coverage across all
+six reasoning budgets for Qwen3.5-9B.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/fig2_validity.pdf}
-\caption{(a) Empirical coverage of naive and conformal
-prediction sets across different reasoning budgets on
-Qwen3.5-9B.
+\caption{(a) Empirical coverage of naive prediction sets
+across different reasoning budgets for all four Qwen3.5
+models, compared with split conformal prediction on Qwen3.5-9B.
 (b) Empirical distribution of test-set coverage across
 repeated random calibration--test splits for different
 calibration sample sizes, compared with the theoretical
-Beta-Binomial distribution (English dataset, $\alpha=0.10$).}
+Beta-Binomial distribution (English dataset, $\alpha=0.1$).}
 \label{fig:validity}
 \end{figure}
 
 We also investigate how the calibration sample size
-affects the variability of the resulting coverage,
+affects the variance of the resulting coverage,
 as discussed in Section~\ref{sec:beta_coverage}.
 For this purpose, we repeatedly divide the English
 dataset into calibration and test datasets of different
 sizes and compute the resulting empirical coverage
 using Qwen3.5-9B at $B=4096$.
 
-As shown in Figure~\ref{fig:validity}(b), the resulting
+In Figure~\ref{fig:validity}(b), the resulting
 empirical coverage values become more concentrated
 around $90\%$ as the calibration sample size increases
 from $50$ to $1000$. In particular, the standard deviation
@@ -936,54 +944,145 @@ theoretical values of $4.15$ and $1.10$ percentage points.
 
 Note that when further increasing the calibration
 sample size to $3000$, the remaining test dataset
-consists of only $794$ observations. Although a larger
-calibration dataset reduces the variability associated
-with the calibration threshold, a smaller test dataset
-introduces greater variability in the empirical
-estimation of coverage. This explains why the observed
-standard deviation increases slightly to $1.16$
-percentage points, in agreement with the corresponding
-theoretical value of $1.20$ percentage points.
+consists of only $794$ observations. While a larger
+calibration dataset reduces the variability of the
+coverage probability, its empirical estimation on
+a smaller test dataset introduces additional variability.
+This explains the slight increase in the observed
+standard deviation from $1.13$ percentage points
+at $n_{\mathrm{cal}}=1000$ to $1.16$ percentage
+points at $n_{\mathrm{cal}}=3000$.
 
 \subsection{Comparison of Nonconformity Score Functions}
 \label{sec:exp2}
 
-While every fixed score function satisfies the coverage lower bound of Theorem~1, the choice of score function strongly determines the average size of the resulting prediction sets, which measures how informative the sets are. Table~\ref{tab:scores} and Figure~\ref{fig:scores}(a) compare all six score variants introduced in Section~\ref{sec:score_functions} on \texttt{Qwen3.5-9B} at $B = 4{,}096$ ($\alpha = 0.10$, averaged over $1{,}000$ random $50/50$ splits).
+We next investigate how the choice of the score function
+affects the empirical coverage and the average size of
+the resulting prediction sets. We compare the six variants of the 
+score functions introduced in Section~\ref{sec:score_functions} on Qwen3.5-9B at $B=4096$
+and $\alpha=0.1$ for both English and Armenian questions.
+For the score functions based on multiple rollouts,
+we use $M=16$. The results are averaged over 1,000 random
+calibration--test splits of equal size.
 
 \begin{table}[H]
 \centering
 \small
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Score function} & \textbf{EN Cov.} & \textbf{EN $|C(X)|$} & \textbf{HY Cov.} & \textbf{HY $|C(X)|$} \\
+\textbf{Score function}
+& \textbf{EN Cov.}
+& \textbf{EN $|C(X)|$}
+& \textbf{HY Cov.}
+& \textbf{HY $|C(X)|$} \\
 \midrule
-Single-Pass LAC ($s_{\mathrm{NLL}}$) & $90.1\%$ & $2.37$ & $90.2\%$ & $3.38$ \\
-Deterministic APS                     & $90.1\%$ & $4.71$ & $90.2\%$ & $5.16$ \\
-Randomized APS                        & $90.1\%$ & $2.41$ & $90.2\%$ & $3.43$ \\
-Deterministic Hard Voting             & $92.4\%$ & $3.19$ & $99.8\%$ & $9.38$ \\
-Randomized Hard Voting                & $90.1\%$ & $1.46$ & $90.1\%$ & $3.32$ \\
-Marginalized Softmax ($s_{\mathrm{marg}}$) & $90.1\%$ & $1.42$ & $90.2\%$ & $2.32$ \\
+LAC ($s_{\mathrm{LAC}}$)
+& $90.1\%$ & $2.37$ & $90.2\%$ & $3.38$ \\
+Deterministic APS
+& $90.1\%$ & $4.71$ & $90.2\%$ & $5.16$ \\
+Randomized APS
+& $90.1\%$ & $2.41$ & $90.2\%$ & $3.43$ \\
+Deterministic Hard Voting
+& $92.4\%$ & $3.19$ & $99.8\%$ & $9.38$ \\
+Randomized Hard Voting
+& $90.1\%$ & $1.46$ & $90.1\%$ & $3.32$ \\
+Marginalized Softmax ($s_{\mathrm{marg}}$)
+& $90.1\%$ & $1.42$ & $90.2\%$ & $2.32$ \\
 \bottomrule
 \end{tabular}
-\caption{Comparison of nonconformity score functions on \texttt{Qwen3.5-9B} at $B = 4{,}096$ ($\alpha = 0.10$, $M = 16$ rollouts, averaged over $1{,}000$ random $50/50$ splits).}
+\caption{Empirical coverage and average prediction set
+size for different score functions on Qwen3.5-9B using
+the English (EN, $N=3{,}794$) and Armenian (HY, $N=994$) datasets
+($B=4096$, $\alpha=0.1$). LAC and both APS variants use one
+rollout per question, while both hard voting variants and
+Marginalized Softmax use $M=16$ rollouts per question.}
 \label{tab:scores}
 \end{table}
 
-Three clear conclusions emerge from Table~\ref{tab:scores} and Figure~\ref{fig:scores}:
+Based on the results presented in Table~\ref{tab:scores}
+and Figure~\ref{fig:scores}, we make the following
+observations:
+
 \begin{enumerate}
-  \item \textbf{Marginalized Softmax produces the smallest prediction sets.} Averaging continuous probabilities across $M = 16$ reasoning traces reduces average set size from $2.37$ to $1.42$ on English and from $3.38$ to $2.32$ on Armenian relative to Single-Pass LAC, with zero empty sets and exact coverage. Among the single-pass alternatives, Randomized APS ($2.41$ EN, $3.43$ HY) closely tracks Single-Pass LAC and eliminates Deterministic APS's $5.4\%$ empty-set rate (reducing set size from $4.71$ to $2.41$ on English). Even after breaking ties, Randomized Hard Voting still lags Marginalized Softmax by a full answer option on Armenian ($3.32$ vs.\ $2.32$, with singleton rate $11.3\%$ vs.\ $60.2\%$), because hard voting discards how strongly each trace supported alternative choices.
+    \item \textbf{Comparison of prediction set sizes.}
+    Among the score functions considered, Marginalized
+    Softmax produces the smallest prediction sets in
+    both languages, while maintaining the desired
+    coverage level. Compared to LAC, the average
+    prediction set size decreases from $2.37$ to $1.42$
+    for English and from $3.38$ to $2.32$ for Armenian.
 
-  \item \textbf{Most of the set-size reduction is reached by $M = 8$.} Figure~\ref{fig:scores}(b) tracks the mean set size of Marginalized Softmax on \texttt{Qwen3.5-9B} as the number of independent rollouts grows across $M \in \{1, 2, 4, 8, 16\}$. Set sizes drop rapidly from $M = 1$ to $M = 8$ ($2.37 \to 1.50$ on English and $3.37 \to 2.49$ on Armenian), capturing roughly $92\%$ of the total reduction observed at $M = 16$ ($1.42$ on English and $2.32$ on Armenian). Because Marginalized Softmax achieves the tightest prediction sets across both languages, we adopt it as our primary score in the remaining analyses.
+    Moreover, Marginalized Softmax produces smaller
+    prediction sets than randomized hard voting,
+    particularly for Armenian questions ($2.32$ compared
+    to $3.32$). This illustrates the advantage of taking
+    into account the entire probability vector obtained
+    from each rollout rather than only the predicted class.
 
-  \item \textbf{Discrete ties explain why deterministic hard voting over-covers.} Because Deterministic Hard Voting takes at most $M + 1 = 17$ discrete values, many calibration observations share the same score, especially at $s_{\mathrm{vote}} = 1$ when none of the $16$ traces selected the true answer. Consistent with the tie remark after Theorem~1, this pushes coverage above the $90.05\%$ upper bound to $92.4\%$ on English ($|C(X)| = 3.19$) and to $99.8\%$ on Armenian ($|C(X)| = 9.38$ out of $9.48$ valid choices), where more than $10\%$ of true labels receive zero votes. Adding small tie-breaking noise restores $90.1\%$ coverage, confirming that the excess set size comes from discrete score ties.
+    We also observe that introducing randomization into
+    APS substantially reduces the average prediction
+    set size in both languages, yielding results similar
+    to those obtained using LAC.
+
+    \item \textbf{The effect of ties on coverage.}
+    As discussed in Section~\ref{sec:score_functions},
+the deterministic hard voting score can take only
+$M+1=17$ distinct values. Hence, many observations
+in the calibration dataset may have identical scores.
+In particular, whenever none of the 16 rollouts
+predicts the true class, the corresponding conformal
+score is equal to $1$. If sufficiently many calibration
+observations receive this score, the calibration
+threshold becomes $\hat q=1$, and the resulting
+prediction sets include all possible answer options.
+
+As shown in Table~\ref{tab:scores}, deterministic
+hard voting achieves empirical coverage of $92.4\%$
+for English and $99.8\%$ for Armenian, both exceeding
+the upper bound derived in Theorem~1 for almost surely
+distinct scores. In particular, for Armenian questions,
+the prediction sets contain on average $9.38$ out of
+$9.48$ available answer options, making them hardly
+informative despite their high coverage.
+
+By introducing randomization into the score function
+to break ties, we obtain empirical coverage close to
+the desired $90\%$ in both languages, while substantially
+reducing the average prediction set size.
+
+    \item \textbf{The effect of the number of rollouts.}
+    Lastly, we investigate how the number of rollouts
+    used to compute the Marginalized Softmax score
+    affects the resulting prediction set sizes.
+    As shown in Figure~\ref{fig:scores}(b), increasing
+    the number of rollouts from $M=1$ to $M=16$
+    substantially reduces the average prediction set size.
+
+    However, most of this reduction is already achieved
+    at $M=8$, where the average prediction set sizes
+    are $1.50$ for English and $2.49$ for Armenian,
+    compared to $1.42$ and $2.32$, respectively, at $M=16$.
+    Hence, the additional improvement obtained by
+    increasing the number of rollouts becomes smaller.
+
 \end{enumerate}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/fig3_scores.pdf}
-\caption{(a)~Mean prediction set size $|C(X)|$ across all six score functions on \texttt{Qwen3.5-9B} ($B = 4{,}096$, $\alpha = 0.10$). (b)~Mean prediction set size of Marginalized Softmax as the number of independent reasoning rollouts $M$ increases from $1$ to $16$.}
+\caption{(a) Average prediction set size for the six
+score functions considered on Qwen3.5-9B
+($B=4096$, $\alpha=0.1$), using $M=1$ rollout per question
+for LAC and both APS variants and $M=16$ for both hard voting
+variants and Marginalized Softmax.
+(b) Average prediction set size obtained using
+Marginalized Softmax for different numbers of rollouts
+$M\in\{1,2,4,8,16\}$.}
 \label{fig:scores}
 \end{figure}
+
+Based on these results, we use Marginalized Softmax
+as the primary score function in the remaining experiments.
 
 \subsection{Parameter Scaling vs.\ Test-Time Reasoning Budget}
 \label{sec:exp3}

@@ -13,7 +13,7 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 from matplotlib.ticker import PercentFormatter
 
-REPO_ROOT = Path("/mnt/weka/amkrtchyan/workspace/projects/CP-Project")
+REPO_ROOT = Path(__file__).resolve().parents[2]
 RESULTS_JSON = REPO_ROOT / "analysis" / "analysis_results.json"
 CACHE_NPZ = REPO_ROOT / "analysis" / "plot_cache.npz"
 OUT_DIR = REPO_ROOT / "writing" / "team_draft" / "figures"
@@ -225,7 +225,7 @@ def make_fig3_scores(data: dict) -> None:
     ax1.set_yticklabels(labels)
     ax1.set_xlim(0, 12.8)
     ax1.set_xlabel("Mean prediction set size $|C(X)|$")
-    ax1.set_title("(a) Nonconformity score comparison (Qwen3.5-9B)", loc="left", pad=10)
+    ax1.set_title("(a) Nonconformity score comparison\n(Qwen3.5-9B)", loc="left", pad=10)
     ax1.legend(loc="upper right", borderaxespad=0.3, handlelength=1.2)
     clean_axes(ax1, "x")
 
@@ -256,7 +256,7 @@ def make_fig3_scores(data: dict) -> None:
     ax2.set_ylim(0.95, 4.15)
     ax2.set_xlabel("Number of independent rollouts $M$")
     ax2.set_ylabel("Mean prediction set size $|C(X)|$")
-    ax2.set_title("(b) Marginalized Softmax vs. rollouts $M$ (9B)", loc="left", pad=10)
+    ax2.set_title("(b) Marginalized Softmax vs. rollouts $M$\n(Qwen3.5-9B)", loc="left", pad=10)
     ax2.legend(loc="upper right", borderaxespad=0.3, handlelength=1.6, labelspacing=0.35)
     clean_axes(ax2, "y")
 
