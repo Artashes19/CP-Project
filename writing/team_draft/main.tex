@@ -20,7 +20,7 @@
 \newtheorem{theorem}{Theorem}
 % Set to \draftnotesfalse before submitting the final report.
 \newif\ifdraftnotes
-\draftnotestrue
+\draftnotesfalse
 \hypersetup{
   pdftitle={Conformal Prediction and Uncertainty Quantification},
   pdfauthor={Boris Martirosyan, Artashes Mkrtchyan, Anahit Yeghiazaryan}
@@ -438,14 +438,14 @@ and the new test observation $(X_{\mathrm{test}},Y_{\mathrm{test}})$
 are treated as random. In practice, however, we usually fix a single calibration
 dataset $\mathcal D_{\mathrm{cal}}$ of size $n$ and use
 the resulting threshold $\hat q$ to construct prediction
-sets for multiple test observations. Thus, we are interested how the coverage varies across
+sets for multiple test observations. Thus, we are interested in how the coverage varies across
 different calibration datasets and how it is affected by
 the calibration sample size $n$. Intuitively, we expect
-that for a larger the calibration dataset, the resulting coverage values will have smaller variance 
+that for a larger calibration dataset, the resulting coverage values will have smaller variance 
 and will be more concentrated around $1-\alpha$.
 
-Under the assumptions of Theorem~1, namely having i.i.d.\ and
-distinct observations, the calibration-conditional coverage 
+Under the assumptions of Theorem~1, namely having i.i.d.\ observations and
+almost surely distinct scores, the calibration-conditional coverage 
 \[
 P_{\mathrm{cal}}
 = \mathbb P(Y_{\mathrm{test}}\in C(X_{\mathrm{test}})
@@ -459,6 +459,10 @@ P_{\mathrm{cal}}\sim\mathrm{Beta}(n+1-l,l),
 \]
 Note that if $l=0$, we have $\hat q=+\infty$ and,
 consequently, $P_{\mathrm{cal}}=1$ almost surely.
+When empirical coverage is evaluated on a finite test
+dataset of size $n_{\mathrm{test}}$, the number of
+covered test observations follows a Beta-Binomial
+distribution with parameters $(n_{\mathrm{test}}, n+1-l, l)$.
 
 \subsection{Group-Conditional Coverage and Mondrian Conformal Prediction}
 \label{sec:mondrian}
@@ -1693,7 +1697,7 @@ variables, our empirical analysis is limited to the
 discrete case, specifically multiple-choice questions.
 
 As directions for future research, we could extend
-our analysis to other model families, per se a specialized Armenian LLM,
+our analysis to other model families, such as a specialized Armenian LLM,
 and prediction tasks involving continuous response variables.
 It would also be interesting to investigate how
 linguistic factors, such as the use of specialized
@@ -1704,11 +1708,13 @@ differences across academic disciplines.
 \addcontentsline{toc}{section}{Acknowledgements}
 We thank our instructor, Dr.~Michael Poghosyan, for teaching the
 Applied Statistics course and for the opportunity to explore
-conformal prediction through this project.
+conformal prediction through this project. We also thank Yerevan
+State University for providing access to its computing cluster,
+which enabled us to run our experiments.
 
-We used ChatGPT to help revise the manuscript for clarity and
-grammar. We also used it to help check reported values against
-the analysis results and to update selected analyses and figures.
+We used AI assistants to help revise the manuscript for clarity and
+grammar, verify reported values against the analysis results, and
+update selected analyses and figures.
 
 \clearpage
 \printbibliography[heading=bibintoc,title={References}]
