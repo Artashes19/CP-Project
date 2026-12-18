@@ -75,21 +75,33 @@ Boris Martirosyan & Artashes Mkrtchyan & Anahit Yeghiazaryan \\[0.3em]
 \phantomsection
 \addcontentsline{toc}{section}{Abstract}
 \begin{abstract}
-We study how conformal prediction sets can be used to assess uncertainty
-in the answers of large language models to multiple-choice questions.
-We present the coverage guarantee for split conformal prediction and
-examine its implications for four Qwen3.5 models on English and
-Armenian questions. At a target coverage of $90\%$, averaging answer
-probabilities across reasoning rollouts generally yields smaller
-prediction sets than using a single rollout. Increasing the reasoning
-budget can improve classification accuracy even when the average
-prediction set size increases. We also find substantial differences
-in coverage across academic disciplines when a single calibration
-threshold is used. On $994$ matched English and Armenian questions,
-Armenian prediction sets are larger on average for every model and
-reasoning budget considered. For the three larger models, calibrating
-separately within two groups of disciplines substantially reduces this
-gap on questions in mathematics, physics, chemistry and biology.
+In this project, we study the theoretical foundations of
+conformal prediction and its application to uncertainty
+quantification in large language models (LLMs).
+We present the statistical guarantees of split conformal
+prediction and conduct a series of experiments using four
+models from the Qwen3.5 family on English and Armenian
+multiple-choice questions.
+
+We investigate how model size, reasoning budget and the
+choice of conformal score function affect the informativeness
+of the resulting prediction sets. Our results show that
+averaging the probabilities estimated across multiple
+reasoning rollouts allows us to obtain smaller prediction
+sets and that an improvement in classification accuracy
+does not necessarily imply a reduction in prediction set
+size. We further demonstrate the limitations of marginal
+coverage and investigate the effectiveness of Mondrian
+conformal prediction in addressing differences in coverage
+across groups of observations.
+
+Finally, through a comparative analysis of $994$ matched
+English and Armenian questions, we find that, for the three
+larger models, much of the difference in prediction set size
+between the two languages arises from differences in their
+calibration thresholds. By introducing group-specific
+calibration, we substantially reduce this difference
+within mathematics, physics, chemistry and biology disciplines.
 \end{abstract}
 
 \clearpage
@@ -741,7 +753,7 @@ answer options varies across questions, we restrict
 the obtained probabilities to the $K_i$ valid answer
 options and renormalize them so that they sum to $1$.
 For numerical stability, we perform these computations
-in log-probability space. [AY: not sure I fully understand this whole subsection]
+in log-probability space. 
 
 Before constructing the conformal prediction sets,
 we assess the reliability of the obtained probabilities
@@ -1669,6 +1681,24 @@ for the three larger models, while the gap increases for Qwen3.5-0.8B.
 These findings concern the models and questions studied here. Whether
 particular features of the Armenian wording contribute to the
 remaining differences is an open question.
+
+There are several limitations to our study. First,
+our experiments are restricted to models from the
+Qwen3.5 family. Although we consider models of
+different sizes, it would be interesting to check
+whether similar results hold for other model families.
+Second, while the conformal prediction framework is
+applicable to both discrete and continuous response
+variables, our empirical analysis is limited to the
+discrete case, specifically multiple-choice questions.
+
+As directions for future research, we could extend
+our analysis to other model families, per se a specialized Armenian LLM,
+and prediction tasks involving continuous response variables.
+It would also be interesting to investigate how
+linguistic factors, such as the use of specialized
+terminology in Armenian, contribute to the observed
+differences across academic disciplines.
 
 \section*{Acknowledgements}
 \addcontentsline{toc}{section}{Acknowledgements}
