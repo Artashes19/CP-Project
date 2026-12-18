@@ -75,7 +75,21 @@ Boris Martirosyan & Artashes Mkrtchyan & Anahit Yeghiazaryan \\[0.3em]
 \phantomsection
 \addcontentsline{toc}{section}{Abstract}
 \begin{abstract}
-% To be completed.
+We study how conformal prediction sets can be used to assess uncertainty
+in the answers of large language models to multiple-choice questions.
+We present the coverage guarantee for split conformal prediction and
+examine its implications for four Qwen3.5 models on English and
+Armenian questions. At a target coverage of $90\%$, averaging answer
+probabilities across reasoning rollouts generally yields smaller
+prediction sets than using a single rollout. Increasing the reasoning
+budget can improve classification accuracy even when the average
+prediction set size increases. We also find substantial differences
+in coverage across academic disciplines when a single calibration
+threshold is used. On $994$ matched English and Armenian questions,
+Armenian prediction sets are larger on average for every model and
+reasoning budget considered. For the three larger models, calibrating
+separately within two groups of disciplines substantially reduces this
+gap on questions in mathematics, physics, chemistry and biology.
 \end{abstract}
 
 \clearpage
@@ -140,8 +154,20 @@ can be applied to quantify uncertainty even in black-box
 machine learning models~\cite{angelopoulos2023}.
 
 \subsection{Objectives}
-In the scope of this project, we aim to study the theoretical foundations of conformal prediction and its applications in benchmarking large language models (LLMs) from the Qwen family. In particular, we investigate how the number of model parameters, the reasoning budget, and the choice of the conformal score function affect classification accuracy and informativeness of the resulting prediction sets. We conduct our experiments on English and Armenian
-multiple-choice questions across different academic disciplines.
+In this project, we study the theoretical foundations of conformal
+prediction and its application to benchmarking large language models
+(LLMs) from the Qwen family. We first examine the coverage guarantee
+for split conformal prediction and how empirical coverage varies
+across calibration samples. Using English and Armenian multiple-choice
+questions, we then investigate how model size and reasoning budget
+affect classification accuracy, and how the choice of score function
+and the number of reasoning rollouts affect prediction set size.
+
+We also examine coverage within academic disciplines and when the
+calibration and test settings differ. Finally, we compare prediction
+sets for the same questions in English and Armenian and investigate
+how much of the difference in their sizes is associated with the
+calibration threshold used for each language.
 
 \clearpage
 \section{Conformal Prediction}
@@ -1198,114 +1224,461 @@ Softmax in thinking mode.}
 \subsection{Subgroup Validity and Mondrian Conformal Prediction}
 \label{sec:exp4}
 
-As discussed in Section~\ref{sec:mondrian}, Theorem~1 guarantees only marginal coverage averaged across the entire test population. In practice, a single global threshold can achieve $90\%$ overall coverage while substantially under-covering harder subgroups. We test this phenomenon and its Mondrian correction under Marginalized Softmax ($B = 4{,}096$, $\alpha = 0.10$) using two observable groupings known at test time.
+To investigate the difference between marginal and
+group-conditional coverage discussed in
+Section~\ref{sec:mondrian}, we compare the empirical
+coverage obtained using a single calibration threshold
+for the entire dataset with that obtained using separate
+calibration thresholds for different subgroups of the data.
+We consider two experiments, in which
+we group questions according to their academic disciplines
+and according to whether the model completes its reasoning
+within the specified budget, respectively. In both
+experiments, we use the Marginalized Softmax score at
+$B=4096$ and $\alpha=0.10$.
 
-First, we evaluate across all $14$ academic disciplines on the balanced $2{,}800$-item English pool ($200$ questions per discipline, split $50/50$ over $1{,}000$ random repetitions). Figure~\ref{fig:mondrian}(a) shows the result for \texttt{Qwen3.5-9B}. Although global split conformal prediction achieves $90.1\%$ marginal coverage (mean $|C(X)| = 1.45$), subgroup coverage spans $21.8$ percentage points, ranging from $98.9\%$ on mathematics and $95.6\%$ on physics down to $79.7\%$ on law and $77.1\%$ on history. Calibrating a separate quantile $\hat q_g$ inside each discipline via Mondrian conformal prediction restores coverage cleanly to $89.9\%$--$90.3\%$ in every field. Overall mean set size increases modestly from $1.45$ to $1.84$ because harder humanities fields expand to reach $90\%$ validity (for example, law from $1.81$ to $4.71$ and history from $1.44$ to $3.43$), while technical subjects actually become tighter (mathematics shrinks from $1.23$ to $0.91$ and physics from $1.32$ to $0.98$).
+First, using the balanced English dataset of $2800$
+questions, we randomly divide the $200$ observations
+within each academic discipline into equally sized
+calibration and test datasets, repeating the procedure
+$1000$ times.
 
-Second, we group prompts by trace completion status at $B = 4{,}096$: whether all $M$ reasoning traces finish naturally before the token limit, only a subset finish (\emph{mixed}), or all $M$ traces hit the $4{,}096$-token cap (\emph{all truncated}). Because completion status is observable at test time without knowing the true answer, it forms a valid Mondrian partition. Table~\ref{tab:completion} and Figure~\ref{fig:mondrian}(b) reveal strong heterogeneity across these strata. On \texttt{Qwen3.5-27B}, accuracy drops from $94.8\%$ on finished prompts to $67.4\%$ on all-truncated prompts, and global coverage correspondingly falls from $95.4\%$ down to $80.7\%$. Applying three-group Mondrian conformal prediction restores exact $90.0\%$ coverage in every stratum while tightening prediction sets on finished questions from $1.02$ to $0.94$.
+As shown in Figure~\ref{fig:mondrian}(a), although
+Qwen3.5-9B achieves overall empirical coverage of
+$90.1\%$ using a single calibration threshold,
+the coverage varies considerably across disciplines.
+For instance, while coverage reaches $98.9\%$ for
+mathematics and $95.6\%$ for physics, it is only
+$79.7\%$ for law and $77.1\%$ for history.
+
+By computing a separate calibration threshold $\hat q_g$
+for each discipline, we obtain empirical coverage
+between $89.9\%$ and $90.3\%$ across all 14 disciplines.
+As expected, the average prediction set size increases
+for disciplines that are more difficult to predict
+(from $1.81$ to $4.71$ for law and from $1.44$ to $3.43$
+for history), while decreasing for disciplines that are
+easier to predict (from $1.23$ to $0.91$ for mathematics
+and from $1.32$ to $0.98$ for physics).
+Overall, the average prediction set size increases
+from $1.45$ to $1.84$.
+
+In the second experiment, we assign each question to one
+of three groups based on how many of its $M$ reasoning
+rollouts finish naturally within the specified budget:
+
+\begin{itemize}
+    \item \textbf{All finished:} all $M$ rollouts finish
+    reasoning naturally within the budget.
+    \item \textbf{Mixed:} some, but not all, rollouts
+    finish reasoning naturally within the budget.
+    \item \textbf{All truncated:} none of the rollouts
+    finishes reasoning within the budget.
+\end{itemize}
+
+Note that the group to which a question belongs can
+be determined at the time of prediction without knowing
+the true answer.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figures/fig5_mondrian.pdf}
+\caption{Comparison of empirical coverage using global
+and Mondrian conformal prediction across
+(a) academic disciplines for Qwen3.5-9B and
+(b) reasoning completion groups for Qwen3.5-27B
+on English questions at $B=4096$ and $\alpha=0.10$.}
+\label{fig:mondrian}
+\end{figure}
+
+As shown in Figure~\ref{fig:mondrian}(b) and
+Table~\ref{tab:completion}, both classification
+accuracy and empirical coverage under a single
+calibration threshold vary considerably across
+the three groups. For instance, for Qwen3.5-27B,
+empirical coverage is $95.4\%$ for questions where
+all rollouts finish reasoning, compared to $80.7\%$
+for questions where all rollouts are truncated.
 
 \begin{table}[H]
 \centering
 \small
 \begin{tabular}{@{}lcccc@{}}
 \toprule
-\textbf{Model and status} & $n$ & \textbf{Accuracy} & \textbf{Coverage} & \textbf{Mean $|C(X)|$} \\
- & & & (Global $\to$ Mondrian) & (Global $\to$ Mondrian) \\
+\textbf{Model and status} & $N_g$ & \textbf{Accuracy}
+& \textbf{Coverage} & \textbf{Mean $|C(X)|$} \\
+ & & & (Global $\to$ Mondrian)
+ & (Global $\to$ Mondrian) \\
 \midrule
-\texttt{9B}: All finished  & 1,744 & 95.5\% & $95.9\% \to 90.0\%$ & $1.03 \to 0.94$ \\
-\texttt{9B}: Mixed         & 1,410 & 74.1\% & $84.4\% \to 90.2\%$ & $1.45 \to 2.56$ \\
-\texttt{9B}: All truncated &   640 & 62.8\% & $86.5\% \to 89.9\%$ & $2.43 \to 3.00$ \\
+9B: All finished
+& 1744 & 95.5\% & $95.9\% \to 90.0\%$ & $1.03 \to 0.94$ \\
+9B: Mixed
+& 1410 & 74.1\% & $84.4\% \to 90.2\%$ & $1.45 \to 2.56$ \\
+9B: All truncated
+& 640 & 62.8\% & $86.5\% \to 89.9\%$ & $2.43 \to 3.00$ \\
 \midrule
-\texttt{27B}: All finished  & 2,154 & 94.8\% & $95.4\% \to 90.1\%$ & $1.02 \to 0.94$ \\
-\texttt{27B}: Mixed         &   998 & 77.8\% & $84.4\% \to 90.0\%$ & $1.22 \to 2.03$ \\
-\texttt{27B}: All truncated &   642 & 67.4\% & $80.7\% \to 90.0\%$ & $1.56 \to 3.17$ \\
+27B: All finished
+& 2154 & 94.8\% & $95.4\% \to 90.1\%$ & $1.02 \to 0.94$ \\
+27B: Mixed
+& 998 & 77.8\% & $84.4\% \to 90.0\%$ & $1.22 \to 2.03$ \\
+27B: All truncated
+& 642 & 67.4\% & $80.7\% \to 90.0\%$ & $1.56 \to 3.17$ \\
 \bottomrule
 \end{tabular}
-\caption{Global vs.\ Mondrian conformal prediction grouped by trace completion status at $B = 4{,}096$ on English MMLU-Pro ($N = 3{,}794$, Marginalized Softmax, $\alpha = 0.10$).}
+\caption{Comparison of global and Mondrian conformal
+prediction across reasoning completion groups for
+English questions ($N=3794$, $B=4096$, $\alpha=0.10$).
+$N_g$ denotes the total number of observations in
+each group.}
 \label{tab:completion}
 \end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{figures/fig5_mondrian.pdf}
-\caption{(a)~Discipline-level coverage of global split CP vs.\ Mondrian CP on \texttt{Qwen3.5-9B} (balanced $2{,}800$ English pool, $\alpha = 0.10$). (b)~Coverage across the three trace completion-status groups on \texttt{Qwen3.5-27B} ($B = 4{,}096$).}
-\label{fig:mondrian}
-\end{figure}
+Using Mondrian conformal prediction, we obtain empirical
+coverage close to the desired $90\%$ within each group.
+Similar to the previous experiment, the average prediction
+set size increases for questions that are more difficult
+to predict and decreases for those that are easier
+to predict.
 
-\subsection{Breakdown of Coverage Under Distribution Shift}
+\subsection{Effect of Distribution Shift on Coverage}
 \label{sec:exp5_shifts}
 
-Theorem~1 relies critically on exchangeability between the calibration and test observations. To examine how sensitive conformal validity is when exchangeability is violated, Table~\ref{tab:shifts} reports empirical test coverage at $\alpha = 0.10$ under three practical distribution shifts:
+So far, we have considered settings in which the
+calibration and test observations satisfy the
+exchangeability assumption. We now investigate how
+empirical coverage changes when the calibration and
+test observations come from different distributions or
+when different reasoning budgets are used during
+calibration and testing.
+
+For this purpose, we consider three experimental
+settings, in which the calibration and test data
+differ in academic discipline, reasoning budget
+or language. The corresponding empirical coverage
+values at $\alpha=0.10$ are presented in
+Table~\ref{tab:shifts}.
+
 \begin{enumerate}
-  \item \textbf{Domain shift (STEM $\to$ Humanities):} calibrating on technical disciplines (mathematics, physics, chemistry, biology and engineering) and testing on humanities and social science disciplines (history, law, philosophy and psychology). Coverage falls well below the $90\%$ target on every model, dropping to $67.5\%$ on \texttt{0.8B} and $74.0\%$--$78.4\%$ on \texttt{4B}--\texttt{27B}. In the reverse direction (Humanities $\to$ STEM), the wider humanities quantile causes heavy over-coverage ($97.8\%$--$99.4\%$) and unnecessarily large sets.
+    \item \textbf{Domain shift.} We calibrate on questions
+    from STEM disciplines and evaluate the resulting
+    prediction sets on questions from humanities and
+    social science disciplines (history, law, philosophy
+    and psychology).
 
-  \item \textbf{Reasoning budget shift ($B = 0 \leftrightarrow 4{,}096$):} calibrating without reasoning and deploying at $B = 4{,}096$, or vice versa. Under Single-Pass LAC, moving from $B = 0$ to $B = 4{,}096$ violates coverage on all four models ($68.5\%$--$86.9\%$) because post-reasoning error scores lie far above the non-thinking threshold. Marginalized Softmax prevents under-coverage in the $0 \to 4{,}096$ direction on capable scales ($89.5\%$--$91.5\%$ on \texttt{4B}--\texttt{27B}), but the reverse shift ($4{,}096 \to 0$) still fails on \texttt{9B} ($83.5\%$) and \texttt{27B} ($81.3\%$).
+    As shown in Table~\ref{tab:shifts}, none of the four
+    models achieves the desired coverage level of $90\%$,
+    with empirical coverage ranging from $67.5\%$ to
+    $78.4\%$. When we calibrate on humanities and social
+    science questions and test on STEM questions,
+    empirical coverage ranges from
+    $97.8\%$ to $99.4\%$, as a result of larger
+    calibration thresholds obtained on humanities and
+    social science questions.
 
-  \item \textbf{Cross-lingual shift (English $\to$ Armenian):} calibrating on the strictly disjoint $2{,}800$-item English pool and evaluating on the $994$ Armenian questions at $B = 4{,}096$. On all three capable scales, coverage falls below target ($85.4\%$ on \texttt{4B}, $87.2\%$ on \texttt{9B} and $88.1\%$ on \texttt{27B}), confirming that an English calibration threshold cannot be reused directly for Armenian without losing validity.
+    \item \textbf{Reasoning budget shift.} We calibrate
+    the models in non-thinking mode ($B=0$) and use the
+    obtained calibration thresholds to construct
+    prediction sets in thinking mode ($B=4096$).
+    We also consider the reverse setting.
+
+    Using the single-rollout LAC score, calibration
+    at $B=0$ results in empirical coverage below $90\%$
+    for all four models when tested at $B=4096$.
+    This is consistent with the increase in the
+    calibration threshold associated with longer reasoning
+    discussed in Section~\ref{sec:exp3}.
+
+    When using Marginalized Softmax, coverage remains
+    closer to the desired level for the three larger
+    models ($89.5\%$--$91.5\%$). However, in the reverse
+    setting, coverage falls to $83.5\%$ for Qwen3.5-9B
+    and $81.3\%$ for Qwen3.5-27B.
+
+    \item \textbf{Language shift.} Finally, we calibrate
+    the models on the balanced English dataset of $2800$
+    questions and construct prediction sets for the $994$
+    Armenian questions at $B=4096$. Recall that there is
+    no overlap between these two datasets.
+
+    Using the calibration threshold obtained on English
+    questions, the three larger models fail to achieve
+    the desired coverage level on Armenian questions,
+    with empirical coverage ranging from $85.4\%$ to
+    $88.1\%$. When we calibrate on Armenian questions and
+    test on English questions, coverage ranges from $91.7\%$
+    to $92.7\%$ for these three models. Qwen3.5-0.8B shows
+    the opposite pattern, with $94.7\%$ coverage when testing
+    on Armenian questions and $85.3\%$ when testing on English questions.
 \end{enumerate}
 
 \begin{table}[H]
 \centering
 \small
-\begin{tabular}{@{}lcccc@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-\textbf{Model} & \textbf{STEM $\to$ Hum.} & \textbf{$B = 0 \to 4{,}096$} & \textbf{$B = 4{,}096 \to 0$} & \textbf{EN $\to$ HY} \\
- & (Marg.) & (Single) & (Marg.) & (Marg.) \\
+& \multicolumn{2}{c}{\textbf{Discipline}}
+& \multicolumn{2}{c}{\textbf{Reasoning budget $B$}}
+& \multicolumn{2}{c}{\textbf{Language}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Model} & STEM $\to$ Hum. & Hum. $\to$ STEM
+& $0\to4096$ & $4096\to0$ & EN $\to$ HY & HY $\to$ EN \\
+& (Marg.) & (Marg.) & (LAC) & (Marg.) & (Marg.) & (Marg.) \\
 \midrule
-\texttt{Qwen3.5-0.8B} & $67.5\%$ & $68.5\%$ & $97.3\%$ & $94.7\%$ \\
-\texttt{Qwen3.5-4B}   & $74.0\%$ & $81.6\%$ & $93.6\%$ & $85.4\%$ \\
-\texttt{Qwen3.5-9B}   & $75.1\%$ & $84.6\%$ & $83.5\%$ & $87.2\%$ \\
-\texttt{Qwen3.5-27B}  & $78.4\%$ & $86.9\%$ & $81.3\%$ & $88.1\%$ \\
+Qwen3.5-0.8B & $67.5\%$ & $99.4\%$ & $68.5\%$ & $97.3\%$ & $94.7\%$ & $85.3\%$ \\
+Qwen3.5-4B   & $74.0\%$ & $97.9\%$ & $81.6\%$ & $93.6\%$ & $85.4\%$ & $92.2\%$ \\
+Qwen3.5-9B   & $75.1\%$ & $98.5\%$ & $84.6\%$ & $83.5\%$ & $87.2\%$ & $92.7\%$ \\
+Qwen3.5-27B  & $78.4\%$ & $97.8\%$ & $86.9\%$ & $81.3\%$ & $88.1\%$ & $91.7\%$ \\
 \bottomrule
 \end{tabular}
-\caption{Empirical coverage at nominal level $1 - \alpha = 90\%$ under domain, reasoning-budget and cross-lingual distribution shifts. Values below $90\%$ indicate exchangeability-induced under-coverage.}
+\caption{Empirical coverage under shifts in academic
+discipline, reasoning budget and language at
+$\alpha=0.10$. The arrows indicate the transition
+from the calibration setting to the test setting.}
 \label{tab:shifts}
 \end{table}
 
-\subsection{Paired English--Armenian Set-Size Gap and Quantile Contagion}
+These results illustrate the importance of the
+exchangeability assumption in conformal prediction.
+In particular, a calibration threshold obtained for
+a given distribution or model configuration does not
+necessarily provide the desired coverage when applied
+under different conditions.
+\subsection{Comparative Analysis of English and Armenian
+Prediction Sets}
 \label{sec:exp5_paired}
 
-Finally, we examine our matched parallel pool of $N = 994$ questions evaluated in both English and Armenian (Marginalized Softmax, $\alpha = 0.10$, $10$-fold out-of-fold splits so that every question receives a valid English prediction set $C_{\mathrm{EN}}$ and Armenian prediction set $C_{\mathrm{HY}}$ calibrated on its own language). Measuring the paired set-size difference $\Delta_i = |C_{\mathrm{HY}}(X_i^{\mathrm{HY}})| - |C_{\mathrm{EN}}(X_i^{\mathrm{EN}})|$ on identical items isolates the effect of language from topic mix and question difficulty.
+Finally, we compare the prediction sets obtained for the
+same $994$ questions in English and Armenian, using
+the Marginalized Softmax score at $\alpha=0.10$.
+We divide the matched questions into
+10 subsets, using the same partition for both languages.
+At each iteration, nine subsets are used for calibration
+and the remaining subset is used for testing, with
+separate calibration thresholds computed for each
+language. In this way, we obtain an English and an
+Armenian prediction set for each of the $994$ questions based on two separate thresholds.
 
-Across every model scale and budget, Armenian requires noticeably larger prediction sets than English, with paired $t$-test $p$-values below $10^{-18}$ and $95\%$ confidence intervals strictly above zero in all cases. In non-thinking mode ($B = 0$), the average English--Armenian set-size gap is $+1.52$ options on \texttt{4B} ($4.68$ vs.\ $6.20$), $+1.73$ on \texttt{9B} ($3.83$ vs.\ $5.56$) and $+0.94$ on \texttt{27B} ($2.63$ vs.\ $3.57$). Enabling reasoning ($B = 4{,}096$) narrows this gap to $+1.38$ on \texttt{4B} ($2.02$ vs.\ $3.40$), $+0.94$ on \texttt{9B} ($1.38$ vs.\ $2.33$, $95\%$ CI $[0.83, 1.06]$) and $+0.35$ on \texttt{27B} ($1.11$ vs.\ $1.46$, $95\%$ CI $[0.28, 0.43]$). Geometrically, the English set is usually contained inside the Armenian set: $C_{\mathrm{EN}} \subseteq C_{\mathrm{HY}}$ on $93.0\%$ of questions for \texttt{9B} and $95.3\%$ for \texttt{27B}.
-
-Inspecting this difference by discipline reveals an unexpected pattern: on \texttt{Qwen3.5-9B}, technical fields such as physics and chemistry already match English accuracy in Armenian, yet Core STEM (mathematics, physics, chemistry and biology; $n = 375$) still shows a $+0.69$-option average set-size gap. To see why, let $C_{\mathrm{HY}@\hat q_{\mathrm{EN}}}$ denote the counterfactual prediction set formed by applying the \emph{English} calibration quantile $\hat q_{\mathrm{EN}}$ directly to the Armenian scores. Adding and subtracting $|C_{\mathrm{HY}@\hat q_{\mathrm{EN}}}|$ gives an exact two-part decomposition of the paired set-size gap:
+Let $C_{i,\mathrm{EN}}$ and $C_{i,\mathrm{HY}}$ denote
+the prediction sets obtained for the $i$-th question
+in English and Armenian, respectively. We define the
+difference in prediction set size for each question
+and the corresponding average difference as
 \[
-\underbrace{|C_{\mathrm{HY}}| - |C_{\mathrm{EN}}|}_{\text{Total set-size gap } \Delta_i}
-= \underbrace{|C_{\mathrm{HY}@\hat q_{\mathrm{EN}}}| - |C_{\mathrm{EN}}|}_{\text{Local sharpness shift}}
-+ \underbrace{|C_{\mathrm{HY}}| - |C_{\mathrm{HY}@\hat q_{\mathrm{EN}}}|}_{\text{Global quantile contagion}}.
+\Delta_i=|C_{i,\mathrm{HY}}|-|C_{i,\mathrm{EN}}|,
+\qquad
+\bar\Delta=\frac{1}{994}\sum_{i=1}^{994}\Delta_i.
 \]
-The first term measures whether the model's Armenian probability distribution is flatter at a fixed cutoff; the second term measures how much of the expansion comes purely from the global Armenian calibration quantile rising from $\hat q_{\mathrm{EN}}$ to $\hat q_{\mathrm{HY}}$.
+Since the questions and their answer options are matched
+across the two languages, we can directly compare
+the resulting prediction sets.
+
+As shown in Table~\ref{tab:contagion}, Armenian prediction
+sets are larger on average for all four models in both
+non-thinking and thinking modes. When increasing the
+reasoning budget from $0$ to $4096$, this difference
+decreases for the three larger models but increases
+from $0.57$ to $0.93$ for Qwen3.5-0.8B. In particular,
+for Qwen3.5-9B, the average difference decreases from
+$1.73$ to $0.94$ additional answer options, and for
+Qwen3.5-27B, from $0.94$ to $0.35$.
+
+The question then becomes whether the larger prediction
+sets obtained for Armenian questions are primarily
+due to differences in the probabilities estimated by
+the model or differences in the calibration thresholds
+used to construct the prediction sets.
+
+To distinguish between these two effects, let
+$\hat q_{\mathrm{EN},i}$ and $\hat q_{\mathrm{HY},i}$
+denote the English and Armenian calibration thresholds
+corresponding to the test subset containing the $i$-th
+question. We additionally construct a prediction set
+for the Armenian question using the English calibration
+threshold:
+\[
+C_{i,\mathrm{HY}}^{(\mathrm{EN})}
+=\{y:s_{\mathrm{marg}}(X_i^{\mathrm{HY}},y)
+\leq\hat q_{\mathrm{EN},i}\}.
+\]
+These prediction sets are constructed for comparative
+purposes only and are not guaranteed to satisfy the
+desired coverage level for Armenian questions.
+
+Adding and subtracting
+$|C_{i,\mathrm{HY}}^{(\mathrm{EN})}|$,
+we can decompose the difference $\Delta_i$ as follows:
+\begin{align*}
+\Delta_i
+&=|C_{i,\mathrm{HY}}|-|C_{i,\mathrm{EN}}|\\
+&=\underbrace{
+|C_{i,\mathrm{HY}}^{(\mathrm{EN})}|
+-|C_{i,\mathrm{EN}}|
+}_{L_i:\,\text{Local shift}}
++\underbrace{
+|C_{i,\mathrm{HY}}|
+-|C_{i,\mathrm{HY}}^{(\mathrm{EN})}|
+}_{T_i:\,\text{Threshold effect}}.
+\end{align*}
+Consequently, averaging over all questions, we obtain
+\[
+\bar\Delta=\bar L+\bar T,
+\]
+where $\bar L$ and $\bar T$ denote the average local
+shift and threshold effect, respectively.
+
+The first term measures the difference in prediction set
+size arising from the probabilities estimated by the
+model when using the same calibration threshold for
+both languages. The second term measures the change
+in prediction set size due to replacing the English
+calibration threshold with the Armenian one.
+We refer to the expansion of prediction sets due to
+a larger global calibration threshold as
+\emph{quantile contagion}.
 
 \begin{table}[H]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{4.8pt}
-\begin{tabular}{@{}lccccc@{}}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
 \toprule
-\textbf{Model} & \textbf{Total gap} & \textbf{Local shift} & \textbf{Contagion} & \textbf{Core STEM gap} & \textbf{Non-STEM HY cov.} \\
- & $\bar\Delta$ & (fixed $\hat q_{\mathrm{EN}}$) & (share of $\bar\Delta$) & (Global $\to$ Mondrian) & (Global $\to$ Mondrian) \\
+\textbf{Model}
+& \multicolumn{2}{c}{\textbf{Total gap} $\bar\Delta$}
+& \textbf{Local shift}
+& \textbf{Threshold effect}
+& \textbf{Core STEM gap}
+& \textbf{Other HY cov.} \\
+& $B=0$ & $B=4096$
+& $\bar L$
+& $\bar T$ (Share of $\bar\Delta$)
+& (Global $\to$ Mondrian)
+& (Global $\to$ Mondrian) \\
 \midrule
-\texttt{Qwen3.5-0.8B} & $+0.93$ & $+1.75$ & $-0.82$ (n/a)        & $+0.65 \to +2.00$ & $87.6\% \to 90.0\%$ \\
-\texttt{Qwen3.5-4B}   & $+1.38$ & $+0.23$ & $+1.15$ ($83.3\%$)   & $+0.97 \to +0.02$ & $86.1\% \to 89.8\%$ \\
-\texttt{Qwen3.5-9B}   & $+0.94$ & $+0.14$ & $+0.80$ ($84.9\%$)   & $+0.69 \to +0.02$ & $87.2\% \to 90.3\%$ \\
-\texttt{Qwen3.5-27B}  & $+0.35$ & $+0.01$ & $+0.34$ ($96.6\%$)   & $+0.27 \to +0.01$ & $86.8\% \to 90.3\%$ \\
+Qwen3.5-0.8B
+& $+0.57$ & $+0.93$ & $+1.75$ & $-0.82$
+& $+0.65 \to +2.00$ & $87.6\% \to 90.0\%$ \\
+Qwen3.5-4B
+& $+1.52$ & $+1.38$ & $+0.23$ & $+1.15$ ($83.3\%$)
+& $+0.97 \to +0.02$ & $86.1\% \to 89.8\%$ \\
+Qwen3.5-9B
+& $+1.73$ & $+0.94$ & $+0.14$ & $+0.80$ ($84.9\%$)
+& $+0.69 \to +0.02$ & $87.2\% \to 90.3\%$ \\
+Qwen3.5-27B
+& $+0.94$ & $+0.35$ & $+0.01$ & $+0.34$ ($96.6\%$)
+& $+0.27 \to +0.01$ & $86.8\% \to 90.3\%$ \\
 \bottomrule
 \end{tabular}
-\caption{Counterfactual decomposition of the paired English--Armenian set-size gap and effect of two-group Mondrian calibration (\texttt{Core STEM}: mathematics, physics, chemistry and biology, $n = 375$; \texttt{Non-STEM}: remaining $10$ disciplines, $n = 619$; $B = 4{,}096$, $\alpha = 0.10$, $10$-fold out-of-fold).}
+\caption{Average paired difference in prediction set size
+(Armenian minus English) at $B=0$ and $B=4096$ for
+$\alpha=0.10$. The decomposition and Mondrian results
+correspond to $B=4096$. Core STEM consists of
+mathematics, physics, chemistry and biology
+($N_g=375$), while Other denotes the remaining
+10 disciplines ($N_g=619$).
+Percentages in the threshold effect column are
+computed before rounding.}
 \label{tab:contagion}
 \end{table}
 
-Table~\ref{tab:contagion} and Figure~\ref{fig:contagion} show that on all three capable models, most of the English--Armenian set-size gap comes from \emph{global quantile contagion} rather than local uncertainty. Local probability flatness accounts for only $+0.23$ options on \texttt{4B}, $+0.14$ on \texttt{9B} and $+0.01$ on \texttt{27B}, whereas global quantile inflation ($\hat q_{\mathrm{EN}} \to \hat q_{\mathrm{HY}}$, lowering the implied probability cutoff by $18\times$ to $54\times$) accounts for $83.3\%$, $84.9\%$ and $96.6\%$ of the total gap. Because culturally and linguistically heavier non-STEM domains (such as law and history) produce larger error tails in Armenian, they pull up the single global threshold $\hat q_{\mathrm{HY}}$ and widen prediction sets even on technical STEM questions where the model is already sharp. On the smaller \texttt{0.8B} model, by contrast, local uncertainty dominates ($+1.75$), showing that quantile contagion specifically arises in larger models whose technical knowledge transfers well across languages while non-STEM domains lag.
+As shown in Table~\ref{tab:contagion} and
+Figure~\ref{fig:contagion}(a), for the three larger
+models, most of the difference in prediction set size
+is associated with the calibration threshold effect.
+For instance, for Qwen3.5-27B, the average difference
+is only $0.01$ when using the same calibration
+threshold for both languages, whereas the threshold
+effect accounts for $96.6\%$ of the total difference.
 
-To separate these two effects during calibration, we apply a two-group Mondrian partition dividing the questions into Core STEM ($n = 375$) and Non-STEM ($n = 619$). As shown in Table~\ref{tab:contagion} and Figure~\ref{fig:contagion}(b), isolating the non-STEM error tail reduces the Core STEM set-size gap by $98.1\%$ on \texttt{4B} ($+0.97 \to +0.02$, $95\%$ CI $[-0.01, +0.05]$), $96.9\%$ on \texttt{9B} ($+0.69 \to +0.02$, $95\%$ CI $[0.00, +0.04]$) and $96.0\%$ on \texttt{27B} ($+0.27 \to +0.01$, $95\%$ CI $[-0.01, +0.03]$), bringing Armenian STEM set sizes closely in line with English while maintaining $90\%$ conditional coverage. At the same time, two-group Mondrian calibration restores coverage on Non-STEM Armenian questions from $86.1\%$--$87.2\%$ to $89.8\%$--$90.3\%$, yielding smaller STEM sets and valid Non-STEM coverage without modifying the underlying model.
+In contrast, for Qwen3.5-0.8B, the average difference
+when using the same calibration threshold is $1.75$,
+and replacing the English threshold with the Armenian
+one reduces this difference by $0.82$.
+
+Recall from Section~\ref{sec:exp4} that using a single
+calibration threshold may result in larger prediction
+sets than necessary for disciplines that are easier
+to predict. We hypothesize that a similar phenomenon
+occurs here, whereby questions from disciplines that
+are more difficult to predict in Armenian influence
+the global calibration threshold and, consequently,
+the prediction set sizes across other disciplines.
+
+To investigate this, we apply Mondrian conformal
+prediction by partitioning the questions into two groups:
+
+\begin{itemize}
+    \item \textbf{Core STEM:} mathematics, physics,
+    chemistry and biology ($375$ questions).
+    \item \textbf{Other disciplines:} the remaining
+    10 academic disciplines ($619$ questions).
+\end{itemize}
+
+We then compute separate calibration thresholds for
+each group within each language.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/fig6_contagion.pdf}
-\caption{(a)~Decomposition of the paired English--Armenian set-size gap $\bar\Delta$ into local sharpness shift and global quantile contagion across \texttt{Qwen3.5-4B}, \texttt{9B} and \texttt{27B} ($N = 994$, $B = 4{,}096$, $\alpha = 0.10$); percentages denote the contagion share. (b)~Core STEM set-size gap ($n = 375$) under global split CP vs.\ two-group Mondrian CP.}
+\caption{(a) Decomposition of the average prediction
+set-size difference between Armenian and English
+questions into the local shift and calibration threshold
+effect. (b) Average prediction set-size difference within
+Core STEM under global and Mondrian conformal prediction
+($B=4096$, $\alpha=0.10$).}
 \label{fig:contagion}
 \end{figure}
+
+As shown in Figure~\ref{fig:contagion}(b), the average
+difference in prediction set size within Core STEM
+decreases considerably for the three larger models,
+from $0.97$ to $0.02$ for Qwen3.5-4B, from $0.69$
+to $0.02$ for Qwen3.5-9B, and from $0.27$ to $0.01$
+for Qwen3.5-27B. Moreover, as shown in
+Table~\ref{tab:contagion}, empirical coverage for
+the remaining Armenian disciplines increases to
+approximately $90\%$.
+
+These results suggest that much of the difference
+in prediction set size within Core STEM can be
+addressed through group-specific calibration,
+without modifying the underlying models.
+However, this is not the case for Qwen3.5-0.8B,
+for which the difference increases after applying
+Mondrian conformal prediction.
+
+\clearpage
+\section{Conclusion}
+Our results illustrate why it is useful to report classification
+accuracy, empirical coverage and average prediction set size together.
+For example, when the reasoning budget increases from $2048$ to $4096$
+for Qwen3.5-9B on English questions, the model answers more questions
+correctly, yet the average single-rollout LAC set grows from $2.23$ to
+$2.35$ options. At the same target coverage, averaging the probabilities
+from eight rollouts at $B=4096$ gives a smaller average set of $1.50$
+options.
+
+The choice of calibration data also affects how these results should
+be interpreted. A single threshold can yield coverage close to $90\%$
+overall while leaving some disciplines well below that level.
+Calibrating within each discipline brings its empirical coverage
+closer to the target, although this can require larger prediction sets.
+In the matched English--Armenian comparison, calibrating separately
+for Core STEM and the remaining disciplines reduces the Core STEM gap
+for the three larger models, while the gap increases for Qwen3.5-0.8B.
+These findings concern the models and questions studied here. Whether
+particular features of the Armenian wording contribute to the
+remaining differences is an open question.
+
+\section*{Acknowledgements}
+\addcontentsline{toc}{section}{Acknowledgements}
+We thank our instructor, Dr.~Michael Poghosyan, for teaching the
+Applied Statistics course and for the opportunity to explore
+conformal prediction through this project.
+
+We used ChatGPT to help revise the manuscript for clarity and
+grammar. We also used it to help check reported values against
+the analysis results and to update selected analyses and figures.
 
 \clearpage
 \printbibliography[heading=bibintoc,title={References}]
