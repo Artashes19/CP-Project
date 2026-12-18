@@ -283,6 +283,22 @@ def compute_scores_for_budget(data: dict[str, Any], b: int, m_use: int | None = 
     }
 
 
+def matched_rollout_scaling(data: dict[str, Any], budget: int) -> dict[str, Any]:
+    """Evaluate 9B with the same eight thinking rollouts and splits as the other scales."""
+    scores = compute_scores_for_budget(data, budget, m_use=8)["s_marg_nll"]
+    labels = data["y_true"]
+    result = {"q90": split_cp_quantile(scores[np.arange(len(labels)), labels], 0.10),
+              "by_alpha": {}}
+    for alpha in ALPHAS:
+        metrics = fast_mc_split_cp(scores, labels, data["num_options"], alpha,
+                                   n_cal=len(labels) // 2, n_splits=1000, seed=500 + budget)
+        result["by_alpha"][f"{alpha:.2f}"] = {
+            "mean_set_size": metrics["mean_set_size"],
+            "mean_coverage": metrics["mean_coverage"],
+        }
+    return result
+
+
 def eval_accuracy(probs: np.ndarray, y_true: np.ndarray, num_options: np.ndarray) -> float:
     valid = np.arange(probs.shape[1])[None, :] < num_options[:, None]
     masked = np.where(valid, probs, -1.0)
@@ -945,6 +961,8 @@ def main() -> None:
                         "single_nll": r_single,
                         "marg_nll": r_marg,
                     }
+                if mk == "9B" and b > 0:
+                    b_dict["marg_nll_m8"] = matched_rollout_scaling(d, b)
                 exp3[mk][lang][str(b)] = b_dict
     results["exp3"] = exp3
 

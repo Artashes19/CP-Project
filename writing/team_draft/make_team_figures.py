@@ -285,10 +285,14 @@ def make_fig4_scaling(data: dict) -> None:
         ("27B", NAVY, -0.08),
     ]
     for m, col, dy in specs:
-        vals = [
-            data["exp3"][m]["en"][b]["by_alpha"]["0.10"]["marg_nll"]["mean_set_size"]
-            for b in budgets
-        ]
+        vals = []
+        for b in budgets:
+            entry = data["exp3"][m]["en"][b]
+            if m == "9B" and b != "0":
+                metrics = entry["marg_nll_m8"]["by_alpha"]["0.10"]
+            else:
+                metrics = entry["by_alpha"]["0.10"]["marg_nll"]
+            vals.append(metrics["mean_set_size"])
         ax1.plot(
             x, vals, color=col, linewidth=2.1, marker="o", markersize=5.5,
             markeredgecolor="white", markeredgewidth=0.9, zorder=4
@@ -310,7 +314,9 @@ def make_fig4_scaling(data: dict) -> None:
     # --- Panel (b): Calibration quantile q_{0.90} across B (9B EN), clean Fig 3(b) style ---
     uturn = data["discoveries"]["A_uturn_mechanism"]["9B"]
     q_single = [uturn[b]["q90_single_nll"] for b in budgets]
-    q_marg = [uturn[b]["q90_marg_nll"] for b in budgets]
+    q_marg = [uturn["0"]["q90_marg_nll"]] + [
+        data["exp3"]["9B"]["en"][b]["marg_nll_m8"]["q90"] for b in budgets[1:]
+    ]
 
     ax2.plot(
         x, q_single, color=CORAL, linewidth=2.3, marker="o", markersize=6.0,

@@ -1084,40 +1084,114 @@ $M\in\{1,2,4,8,16\}$.}
 Based on these results, we use Marginalized Softmax
 as the primary score function in the remaining experiments.
 
-\subsection{Parameter Scaling vs.\ Test-Time Reasoning Budget}
+\subsection{Effect of Model Size and Reasoning Budget}
 \label{sec:exp3}
 
-We next examine how increasing the reasoning token budget $B$ compares against increasing the number of model parameters. Table~\ref{tab:scaling} summarizes mean prediction set sizes across all four model scales on both English and Armenian at $\alpha = 0.10$, while Figure~\ref{fig:scaling}(a) traces the full English trajectories across all six budgets.
+We further investigate how the number of model parameters
+and the reasoning budget $B$ affect the average size of
+the resulting conformal prediction sets.
+Table~\ref{tab:scaling} compares all four models in
+non-thinking ($B=0$) and thinking ($B=4096$) modes
+at $\alpha=0.10$. In thinking mode, we use the LAC
+score based on the first rollout and the Marginalized
+Softmax score based on $M=8$ rollouts for all four models.
 
 \begin{table}[H]
 \centering
 \small
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
- & \multicolumn{3}{c}{\textbf{English ($N = 3{,}794$)}} & \multicolumn{3}{c}{\textbf{Armenian ($N = 994$)}} \\
+ & \multicolumn{3}{c}{\textbf{English ($N=3,794$)}}
+ & \multicolumn{3}{c}{\textbf{Armenian ($N=994$)}} \\
 \cmidrule(lr){2-4}\cmidrule(lr){5-7}
-\textbf{Model} & $B = 0$ & Single ($4{,}096$) & Marg.\ ($4{,}096$) & $B = 0$ & Single ($4{,}096$) & Marg.\ ($4{,}096$) \\
+ & Non-thinking & \multicolumn{2}{c}{Thinking}
+ & Non-thinking & \multicolumn{2}{c}{Thinking} \\
+ & $B=0$ & \multicolumn{2}{c}{$B=4096$}
+ & $B=0$ & \multicolumn{2}{c}{$B=4096$} \\
+\cmidrule(lr){3-4}\cmidrule(lr){6-7}
+\textbf{Model} & LAC & LAC & Marg. & LAC & LAC & Marg. \\
 \midrule
-\texttt{Qwen3.5-0.8B} & $7.53$ & $7.47$ & $6.23$ & $8.18$ & $7.78$ & $7.36$ \\
-\texttt{Qwen3.5-4B}   & $4.43$ & $3.06$ & $1.96$ & $6.21$ & $4.20$ & $3.42$ \\
-\texttt{Qwen3.5-9B}   & $3.77$ & $2.35$ & $1.42$ & $5.60$ & $3.38$ & $2.32$ \\
-\texttt{Qwen3.5-27B}  & $2.53$ & $1.52$ & $1.16$ & $3.58$ & $2.55$ & $1.49$ \\
+Qwen3.5-0.8B & 7.53 & 7.47 & 6.23 & 8.18 & 7.78 & 7.36 \\
+Qwen3.5-4B   & 4.43 & 3.06 & 1.96 & 6.21 & 4.20 & 3.42 \\
+Qwen3.5-9B   & 3.77 & 2.35 & 1.50 & 5.60 & 3.38 & 2.50 \\
+Qwen3.5-27B  & 2.53 & 1.52 & 1.16 & 3.58 & 2.55 & 1.49 \\
 \bottomrule
 \end{tabular}
-\caption{Mean conformal prediction set size $|C(X)|$ across model scales at $\alpha = 0.10$, comparing non-thinking mode ($B = 0$) with single-pass and marginalized reasoning at $B = 4{,}096$.}
+\caption{Average prediction set sizes in non-thinking
+and thinking modes across different model sizes, using
+the LAC and Marginalized Softmax (Marg., $M=8$) score
+functions at $\alpha=0.10$.}
 \label{tab:scaling}
 \end{table}
+Table~\ref{tab:scaling} shows a consistent decrease
+in average prediction set size as the number of model
+parameters increases, across both languages and all
+three settings considered.
 
-Two main patterns stand out from Table~\ref{tab:scaling} and Figure~\ref{fig:scaling}:
+However, increasing the model size is not the only
+way to obtain smaller prediction sets. As illustrated
+in Figure~\ref{fig:scaling}(a), Qwen3.5-4B, despite
+having approximately one seventh as many parameters
+as Qwen3.5-27B, achieves an average prediction set
+size of $1.96$ on English questions using Marginalized
+Softmax at $B=4096$, compared to $2.53$ for Qwen3.5-27B
+in non-thinking mode. For Armenian questions, the
+corresponding values are $3.42$ and $3.58$. Moreover,
+at $B=4096$, Qwen3.5-9B using Marginalized Softmax
+outperforms Qwen3.5-27B using LAC in terms of average
+prediction set size in both languages.
 
-First, \textbf{test-time reasoning can outweigh a large gap in model size}. On English, non-thinking \texttt{Qwen3.5-27B} achieves $67.7\%$ accuracy and requires an average set size of $2.53$ to guarantee $90\%$ coverage. With reasoning enabled and Marginalized Softmax scoring, the nearly seven-times smaller \texttt{Qwen3.5-4B} surpasses it on both accuracy ($78.9\%$) and uncertainty reduction ($|C(X)| = 1.96$), and already crosses below the non-thinking \texttt{27B} baseline once the budget exceeds $B = 1{,}024$ tokens (Figure~\ref{fig:scaling}(a)). A similar trade-off appears on Armenian, where thinking \texttt{4B} ($|C(X)| = 3.42$) slightly beats non-thinking \texttt{27B} ($3.58$), and marginalized \texttt{9B} ($1.42$ EN, $2.32$ HY) consistently outperforms single-pass \texttt{27B} ($1.52$ EN, $2.55$ HY). Across coverage levels, the overall scaling order remains unchanged at $\alpha = 0.20$ (where \texttt{4B} marginalized achieves $1.03$ vs.\ $1.58$ for non-thinking \texttt{27B}) and at $\alpha = 0.05$ (where marginalized \texttt{9B} achieves $3.07$ vs.\ $3.56$ for non-thinking \texttt{27B} and $4.56$ for single-pass \texttt{9B}).
+Examining the single-rollout LAC results at $B=2048$ and
+$B=4096$, we find that several models produce larger
+prediction sets at the higher budget despite an improvement
+in classification accuracy. For example, on English questions,
+Qwen3.5-9B achieves $78.1\%$ accuracy with an average set
+size of $2.23$ at $B=2048$. At $B=4096$, its accuracy rises
+to $79.9\%$ and its average set size increases to $2.35$
+($\alpha=0.10$ at both budgets). In a comparison across models,
+\textcite{ye2024benchmarking} also found that models with
+higher classification accuracy could produce larger prediction
+sets. Here, we observe the same pattern for a single model
+as its reasoning budget increases.
 
-Second, \textbf{longer single-pass reasoning can paradoxically enlarge conformal sets, and marginalization prevents this reversal}. Under Single-Pass LAC, extending the budget from $B = 2{,}048$ to $4{,}096$ improves classification accuracy on every model (for example, from $78.1\%$ to $79.9\%$ on \texttt{Qwen3.5-9B} EN), yet average prediction set size turns \emph{upward} on \texttt{4B} EN ($2.79 \to 3.06$), \texttt{9B} EN ($2.23 \to 2.35$), \texttt{9B} HY ($3.06 \to 3.38$) and \texttt{27B} HY ($2.07 \to 2.55$). Figure~\ref{fig:scaling}(b) shows the statistical cause on \texttt{Qwen3.5-9B}. Because single-pass accuracy remains below $90\%$, the $90\%$ calibration quantile $\hat q_{0.90}$ falls inside the tail of erroneous traces. As reasoning lengthens from $B = 0$ to $4{,}096$, wrong traces become progressively more confident in their mistakes, pulling $\hat q_{0.90}$ upward from $3.56$ to $8.19$ (lowering the implied probability cutoff $e^{-\hat q_{0.90}}$ by a factor of $100$, from $2.8\%$ to $0.03\%$) and admitting low-probability distractors on uncertain test questions. Under Marginalized Softmax, independent traces frequently disagree on difficult items and preserve probability mass on the true answer, keeping $\hat q_{0.90}$ stable near $2.77$ (an implied probability cutoff of $6.3\%$) and shrinking prediction sets monotonically all the way to $B = 4{,}096$.
+To understand this result, consider the calibration
+threshold $\hat q$. For the LAC score, the prediction
+set can equivalently be written as
+\[
+C(X_{\mathrm{test}})
+=\{y:\hat f(X_{\mathrm{test}})_y\geq e^{-\hat q}\}.
+\]
+The overconfidence discussed in Section~\ref{sec:exp1}
+leads to large calibration scores for incorrectly
+predicted observations, which may consequently increase
+$\hat q$.
+
+Figure~\ref{fig:scaling}(b) illustrates this for
+Qwen3.5-9B, where the calibration threshold increases
+from $3.56$ to $8.19$ as $B$ increases from $0$ to $4096$.
+Consequently, even answer options with estimated
+probabilities as low as $0.03\%$ may be included in
+the prediction set, compared to $2.8\%$ in non-thinking
+mode.
+
+In contrast, with Marginalized Softmax, the calibration
+threshold remains considerably more stable across
+reasoning budgets, as averaging probabilities across
+rollouts reduces the influence of individual
+overconfident predictions.
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=\textwidth]{figures/fig4_scaling.pdf}
-\caption{(a)~Mean Marginalized Softmax set size $|C(X)|$ across reasoning budgets $B$ for all four Qwen3.5 scales on English ($\alpha = 0.10$); the dotted line marks non-thinking \texttt{Qwen3.5-27B} ($2.53$). (b)~The $90\%$ calibration quantile $\hat q_{0.90}$ across budgets on \texttt{Qwen3.5-9B} (English), showing how Single-Pass LAC quantile inflation drives the $2{,}048 \to 4{,}096$ set-size reversal while Marginalized Softmax stays flat.}
+\caption{(a) Average prediction set sizes obtained using
+Marginalized Softmax across different reasoning budgets
+and model sizes. The dotted line represents Qwen3.5-27B
+in non-thinking mode.
+(b) Calibration thresholds obtained using LAC and
+Marginalized Softmax across different reasoning budgets
+for Qwen3.5-9B. Both panels correspond to English
+questions at $\alpha=0.10$, with $M=8$ for Marginalized
+Softmax in thinking mode.}
 \label{fig:scaling}
 \end{figure}
 
