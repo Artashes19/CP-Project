@@ -556,6 +556,28 @@ Under exchangeability within each group, we have
 
 \section{Experimental Setup}
 
+\begin{frame}{Application to Large Language Models}
+We now study the application of conformal prediction to uncertainty
+quantification in large language models (LLMs) on multiple-choice questions.
+
+\medskip
+\begin{block}{A classification problem}
+\begin{itemize}
+  \item $x$: a question with $K_i$ valid answer options.
+  \item $Y$: the correct answer option.
+  \item $\hat f(x)_y$: the model's estimated probability of option $y$.
+\end{itemize}
+Instead of returning only the most probable answer, we construct a
+prediction set of possible answers at a specified coverage level.
+\end{block}
+
+\medskip
+We investigate how model size, reasoning budget and the choice of
+score function affect the informativeness of the resulting prediction
+sets across English and Armenian questions.
+\end{frame}
+
+
 \begin{frame}{Models and Reasoning Budgets}
 We evaluate four pretrained Qwen3.5 models with different numbers
 of parameters (in billions).
@@ -709,6 +731,347 @@ Average the probability vectors across rollouts rather than taking votes.
 
 \smallskip
 \textbf{Evaluation measures:} accuracy, coverage and average set size.
+\end{frame}
+
+
+\section{Empirical Results}
+
+\begin{frame}{Empirical Coverage of Naive and Conformal Prediction Sets}
+English MMLU-Pro ($N=3794$), $\alpha=0.10$; non-thinking ($B=0$) vs.\ thinking ($B=4096$).
+
+\medskip
+{\small
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model}
+& \textbf{Naive acc.}
+& \textbf{Naive cov.}
+& \textbf{High-conf. errors}
+& \textbf{CP cov.} \\
+& ($B=0\to4096$)
+& ($B=0\to4096$)
+& ($B=0\to4096$)
+& ($B=4096$) \\
+\midrule
+Qwen3.5-0.8B
+& $25.2\%\to40.5\%$
+& $66.7\%\to55.5\%$
+& $0.3\%\to35.7\%$
+& $90.0\%$ \\
+Qwen3.5-4B
+& $50.3\%\to77.0\%$
+& $84.3\%\to80.5\%$
+& $2.4\%\to64.5\%$
+& $90.0\%$ \\
+Qwen3.5-9B
+& $55.8\%\to79.9\%$
+& $86.1\%\to83.7\%$
+& $1.6\%\to58.2\%$
+& $90.0\%$ \\
+Qwen3.5-27B
+& $67.7\%\to84.8\%$
+& $87.2\%\to86.5\%$
+& $6.4\%\to72.9\%$
+& $90.0\%$ \\
+\bottomrule
+\end{tabular}\par}
+
+\medskip
+Reasoning improves accuracy, yet naive coverage decreases. High-confidence
+errors (incorrect predictions with probability above $0.99$) become much
+more frequent: for 9B, from $1.6\%$ to $58.2\%$.
+
+\smallskip
+\textbf{CP maintains coverage close to $90\%$}, averaged over repeated splits.
+
+{\scriptsize Naive sets use a single rollout; CP uses Marginalized Softmax.}
+\end{frame}
+
+\begin{frame}{Coverage Across Reasoning Budgets and Calibration Sizes}
+\centering
+\includegraphics[width=\linewidth,height=.5\textheight,keepaspectratio]{figures/fig2_validity.pdf}
+
+\raggedright
+\smallskip
+{\small
+\begin{itemize}
+ \item (a) CP keeps coverage near $90\%$ at every reasoning budget
+ (Qwen3.5-9B), while naive coverage falls.
+ \item (b) Qwen3.5-9B, $B=4096$: as $n_{\mathrm{cal}}$ grows from $50$ to
+ $1000$, the standard deviation of coverage falls from $4.21$ to $1.13$
+ percentage points (theory: $4.15$ and $1.10$).
+\end{itemize}}
+\textbf{Empirical variability closely matches the Beta-Binomial prediction.}
+\end{frame}
+
+\begin{frame}{Comparison of Nonconformity Score Functions}
+Qwen3.5-9B, $B=4096$, $\alpha=0.10$; $1,000$ random half-calibration,
+half-test splits. Multi-rollout scores use $M=16$.
+
+\medskip
+{\small
+\centering
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Score function}
+& \textbf{EN Cov.}
+& \textbf{EN $|C(X)|$}
+& \textbf{HY Cov.}
+& \textbf{HY $|C(X)|$} \\
+\midrule
+LAC ($s_{\mathrm{LAC}}$)
+& $90.1\%$ & $2.37$ & $90.2\%$ & $3.38$ \\
+Deterministic APS
+& $90.1\%$ & $4.71$ & $90.2\%$ & $5.16$ \\
+Randomized APS
+& $90.1\%$ & $2.41$ & $90.2\%$ & $3.43$ \\
+Deterministic Hard Voting
+& $92.4\%$ & $3.19$ & $99.8\%$ & $9.38$ \\
+Randomized Hard Voting
+& $90.1\%$ & $1.46$ & $90.1\%$ & $3.32$ \\
+Marginalized Softmax ($s_{\mathrm{marg}}$)
+& $90.1\%$ & $1.42$ & $90.2\%$ & $2.32$ \\
+\bottomrule
+\end{tabular}\par}
+
+\medskip
+\begin{itemize}
+ \item Marginalized Softmax produces the smallest average prediction sets.
+ \item Ties in deterministic voting cause over-coverage, especially on
+ Armenian questions. Randomization reduces this excess.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Score Functions and the Number of Rollouts}
+\centering
+\includegraphics[width=\linewidth,height=.62\textheight,keepaspectratio]{figures/fig3_scores.pdf}
+
+\raggedright
+\smallskip
+{\small (a) Average prediction set size for the six score functions.
+(b) With Marginalized Softmax, set size decreases as the number of
+rollouts $M$ grows, with smaller gains beyond $M=8$.}
+\end{frame}
+
+\begin{frame}{Effect of Model Size and Reasoning Budget}
+Average prediction set sizes at $\alpha=0.10$.
+For a fair comparison across models, Marginalized Softmax uses $M=8$.
+
+\medskip
+{\small
+\centering
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{\textbf{English ($N=3,794$)}}
+ & \multicolumn{3}{c}{\textbf{Armenian ($N=994$)}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+ & Non-thinking & \multicolumn{2}{c}{Thinking}
+ & Non-thinking & \multicolumn{2}{c}{Thinking} \\
+ & $B=0$ & \multicolumn{2}{c}{$B=4096$}
+ & $B=0$ & \multicolumn{2}{c}{$B=4096$} \\
+\cmidrule(lr){3-4}\cmidrule(lr){6-7}
+\textbf{Model} & LAC & LAC & Marg. & LAC & LAC & Marg. \\
+\midrule
+Qwen3.5-0.8B & 7.53 & 7.47 & 6.23 & 8.18 & 7.78 & 7.36 \\
+Qwen3.5-4B   & 4.43 & 3.06 & 1.96 & 6.21 & 4.20 & 3.42 \\
+Qwen3.5-9B   & 3.77 & 2.35 & 1.50 & 5.60 & 3.38 & 2.50 \\
+Qwen3.5-27B  & 2.53 & 1.52 & 1.16 & 3.58 & 2.55 & 1.49 \\
+\bottomrule
+\end{tabular}\par}
+
+\medskip
+\begin{itemize}
+ \item With reasoning and eight rollouts, the 4B model produces smaller
+ sets than the 27B model without reasoning in both languages.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{Set Size and Calibration Threshold Across Reasoning Budgets}
+\centering
+\includegraphics[width=\linewidth,height=.62\textheight,keepaspectratio]{figures/fig4_scaling.pdf}
+
+\raggedright
+\smallskip
+{\small More single-rollout reasoning need not reduce set size: on 9B
+English, increasing $B$ from 2048 to 4096 raises accuracy from
+$78.1\%$ to $79.9\%$, but the LAC threshold rises from $5.63$ to $8.19$
+and set size from $2.23$ to $2.35$.}
+\end{frame}
+
+\begin{frame}{Subgroup Validity and Mondrian Conformal Prediction}
+English questions, Marginalized Softmax, $B=4096$, $\alpha=0.10$.
+
+\medskip
+\centering
+\includegraphics[width=\linewidth,height=.6\textheight,keepaspectratio]{figures/fig5_mondrian.pdf}
+
+\raggedright
+\smallskip
+{\small Across all 14 disciplines, Mondrian coverage lies between
+$89.9\%$ and $90.3\%$. Sets grow for harder disciplines
+(law: $1.81\to4.71$) and shrink for easier ones (mathematics: $1.23\to0.91$).}
+\end{frame}
+
+\begin{frame}{Mondrian CP Across Reasoning Completion Groups}
+English questions ($N=3794$), Marginalized Softmax, $B=4096$, $\alpha=0.10$.
+
+\medskip
+{\small
+\centering
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model and status} & $N_g$ & \textbf{Accuracy}
+& \textbf{Coverage} & \textbf{Mean $|C(X)|$} \\
+ & & & (Global $\to$ Mondrian)
+ & (Global $\to$ Mondrian) \\
+\midrule
+9B: All finished
+& 1744 & 95.5\% & $95.9\% \to 90.0\%$ & $1.03 \to 0.94$ \\
+9B: Mixed
+& 1410 & 74.1\% & $84.4\% \to 90.2\%$ & $1.45 \to 2.56$ \\
+9B: All truncated
+& 640 & 62.8\% & $86.5\% \to 89.9\%$ & $2.43 \to 3.00$ \\
+\midrule
+27B: All finished
+& 2154 & 94.8\% & $95.4\% \to 90.1\%$ & $1.02 \to 0.94$ \\
+27B: Mixed
+& 998 & 77.8\% & $84.4\% \to 90.0\%$ & $1.22 \to 2.03$ \\
+27B: All truncated
+& 642 & 67.4\% & $80.7\% \to 90.0\%$ & $1.56 \to 3.17$ \\
+\bottomrule
+\end{tabular}\par}
+
+\medskip
+Completion status is known at prediction time.
+
+\smallskip
+\textbf{Group-specific calibration} brings coverage close to the target
+within each group, with smaller sets for easier groups and larger sets for harder ones.
+\end{frame}
+
+\begin{frame}{Coverage Under Distribution Shift}
+When calibration and test observations are no longer exchangeable,
+the coverage guarantee need not hold. Empirical coverage ($\alpha=0.10$):
+
+\medskip
+{\small
+\centering
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{Discipline}}
+& \multicolumn{2}{c}{\textbf{Reasoning budget $B$}}
+& \multicolumn{2}{c}{\textbf{Language}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+\textbf{Model} & STEM $\to$ Hum. & Hum. $\to$ STEM
+& $0\to4096$ & $4096\to0$ & EN $\to$ HY & HY $\to$ EN \\
+& (Marg.) & (Marg.) & (LAC) & (Marg.) & (Marg.) & (Marg.) \\
+\midrule
+Qwen3.5-0.8B & $67.5\%$ & $99.4\%$ & $68.5\%$ & $97.3\%$ & $94.7\%$ & $85.3\%$ \\
+Qwen3.5-4B   & $74.0\%$ & $97.9\%$ & $81.6\%$ & $93.6\%$ & $85.4\%$ & $92.2\%$ \\
+Qwen3.5-9B   & $75.1\%$ & $98.5\%$ & $84.6\%$ & $83.5\%$ & $87.2\%$ & $92.7\%$ \\
+Qwen3.5-27B  & $78.4\%$ & $97.8\%$ & $86.9\%$ & $81.3\%$ & $88.1\%$ & $91.7\%$ \\
+\bottomrule
+\end{tabular}\par}
+
+\medskip
+\begin{itemize}
+ \item Changing the academic domain, reasoning budget or input language
+ may lead to coverage considerably below the target.
+ \item Calibration should reflect the conditions under which the model
+ will be used.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{English and Armenian Prediction Sets}
+$994$ matched question pairs, 10-fold calibration--test splits, $\alpha=0.10$.
+For question $i$, $\Delta_i=|C_{i,\mathrm{HY}}|-|C_{i,\mathrm{EN}}|$.
+
+\medskip
+{\scriptsize
+\centering
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Model}
+& \multicolumn{2}{c}{\textbf{Total gap} $\bar\Delta$}
+& \textbf{Local shift}
+& \textbf{Threshold effect}
+& \textbf{Core STEM gap}
+& \textbf{Other HY cov.} \\
+& $B=0$ & $B=4096$
+& $\bar L$
+& $\bar T$ (Share of $\bar\Delta$)
+& (Global $\to$ Mondrian)
+& (Global $\to$ Mondrian) \\
+\midrule
+Qwen3.5-0.8B
+& $+0.57$ & $+0.93$ & $+1.75$ & $-0.82$
+& $+0.65 \to +2.00$ & $87.6\% \to 90.0\%$ \\
+Qwen3.5-4B
+& $+1.52$ & $+1.38$ & $+0.23$ & $+1.15$ ($83.3\%$)
+& $+0.97 \to +0.02$ & $86.1\% \to 89.8\%$ \\
+Qwen3.5-9B
+& $+1.73$ & $+0.94$ & $+0.14$ & $+0.80$ ($84.9\%$)
+& $+0.69 \to +0.02$ & $87.2\% \to 90.3\%$ \\
+Qwen3.5-27B
+& $+0.94$ & $+0.35$ & $+0.01$ & $+0.34$ ($96.6\%$)
+& $+0.27 \to +0.01$ & $86.8\% \to 90.3\%$ \\
+\bottomrule
+\end{tabular}\par}
+
+\medskip
+\[
+ \Delta_i=
+ \underbrace{|C_{i,\mathrm{HY}}^{(\mathrm{EN})}|-|C_{i,\mathrm{EN}}|}_{L_i:\,\text{Local shift}}
+ +\underbrace{|C_{i,\mathrm{HY}}|-|C_{i,\mathrm{HY}}^{(\mathrm{EN})}|}_{T_i:\,\text{Threshold effect}}.
+\]
+{\scriptsize $C_{i,\mathrm{HY}}^{(\mathrm{EN})}$ uses Armenian scores with the English threshold,
+for comparison only. Decomposition and Mondrian columns correspond to $B=4096$.}
+\end{frame}
+
+\begin{frame}{Language Comparison: Group-Specific Calibration}
+Core STEM: mathematics, physics, chemistry and biology ($375$ questions).
+Other disciplines: the remaining 10 fields ($619$ questions).
+
+\medskip
+\centering
+\includegraphics[width=\linewidth,height=.5\textheight,keepaspectratio]{figures/fig6_contagion.pdf}
+
+\raggedright
+\smallskip
+{\small For the three larger models, the threshold effect explains most of
+the gap, and with Mondrian CP the set-size gap within Core STEM nearly
+disappears. The smallest model does not show the same improvement.}
+\end{frame}
+
+\section{Conclusion}
+\begin{frame}{Conclusions and Limitations}
+\begin{itemize}
+ \item Conformal prediction achieves statistically valid prediction sets
+ under exchangeability, independently of the predictive power of the model.
+ \item Reasoning and model size affect the informativeness of prediction
+ sets. Averaging probabilities across rollouts can produce smaller sets
+ than using a single rollout.
+ \item Coverage may vary across subgroups or deteriorate under distribution
+ shift. Group-specific calibration addresses differences across predefined groups.
+ \item In the English--Armenian comparison, calibration thresholds explain
+ much of the set-size gap for the three larger models.
+\end{itemize}
+
+\medskip
+\textbf{Limitations:} we evaluate models from a single family and focus
+on multiple-choice classification rather than continuous responses.
+
+\medskip
+\small\href{https://github.com/Artashes19/CP-Project}{\color{accent}Project repository: code and experimental data}
 \end{frame}
 
 \end{document}
