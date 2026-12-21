@@ -8,6 +8,10 @@ This repository hosts the complete, reproducible data, code, figures, and LaTeX 
 
 ---
 
+## Course submission
+
+Read the [final project manuscript](writing/team_draft/main.pdf). Its [LaTeX source](writing/team_draft/main.tex), bibliography, and figures are in the same directory. To rebuild the manuscript, run `latexmk -pdf main.tex` from `writing/team_draft/` with pdfLaTeX and Biber installed.
+
 ## Repository Structure
 
 ```text
@@ -70,4 +74,4 @@ python analysis/make_report_figures.py
 - **Inline Visual Gallery of All 8 Plots:** [`writing/full_experimental_report/FIGURES_README.md`](writing/full_experimental_report/FIGURES_README.md)
 - **Full 19-Page Experimental Report:** [`writing/full_experimental_report/conformal_reasoning_report.pdf`](writing/full_experimental_report/conformal_reasoning_report.pdf)
 - **13-Slide Presentation & 17-Min Speaker Guide:** [`presentation.pdf`](writing/full_experimental_report/presentation.pdf) & [`speaker_notes.md`](writing/full_experimental_report/speaker_notes.md)
-- **Team Overleaf Draft:** [`writing/team_draft/main.tex`](writing/team_draft/main.tex)
+- **Final manuscript:** [PDF](writing/team_draft/main.pdf) and [LaTeX source](writing/team_draft/main.tex)

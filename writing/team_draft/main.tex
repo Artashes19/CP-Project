@@ -18,9 +18,6 @@
 \newtheoremstyle{readabletheorem}{8pt}{8pt}{\normalfont}{}{\bfseries}{.}{.5em}{}
 \theoremstyle{readabletheorem}
 \newtheorem{theorem}{Theorem}
-% Set to \draftnotesfalse before submitting the final report.
-\newif\ifdraftnotes
-\draftnotesfalse
 \hypersetup{
   pdftitle={Conformal Prediction and Uncertainty Quantification},
   pdfauthor={Boris Martirosyan, Artashes Mkrtchyan, Anahit Yeghiazaryan}
@@ -166,20 +163,27 @@ can be applied to quantify uncertainty even in black-box
 machine learning models~\cite{angelopoulos2023}.
 
 \subsection{Objectives}
-In this project, we study the theoretical foundations of conformal
-prediction and its application to benchmarking large language models
-(LLMs) from the Qwen family. We first examine the coverage guarantee
-for split conformal prediction and how empirical coverage varies
-across calibration samples. Using English and Armenian multiple-choice
-questions, we then investigate how model size and reasoning budget
-affect classification accuracy, and how the choice of score function
-and the number of reasoning rollouts affect prediction set size.
+In this project, we aim to study the theoretical
+foundations of conformal prediction and explore its
+applications in benchmarking large language models
+(LLMs) from the Qwen3.5 family. In particular, we are
+interested in investigating how the number of model
+parameters, reasoning budget, number of reasoning
+rollouts and choice of conformal score function affect
+the empirical coverage and informativeness of the
+resulting prediction sets.
 
-We also examine coverage within academic disciplines and when the
-calibration and test settings differ. Finally, we compare prediction
-sets for the same questions in English and Armenian and investigate
-how much of the difference in their sizes is associated with the
-calibration threshold used for each language.
+We conduct our experiments on English and Armenian
+multiple-choice questions across different academic
+disciplines. We further investigate the effect of
+calibration sample size on coverage variability,
+the limitations of marginal coverage, the effectiveness
+of Mondrian conformal prediction and the consequences
+of violating the exchangeability assumption.
+Finally, through a comparative analysis of matched
+English and Armenian questions, we aim to identify
+the factors contributing to the observed differences
+in prediction set size between the two languages.
 
 \clearpage
 \section{Conformal Prediction}
@@ -195,7 +199,7 @@ input $x$, the model outputs a vector of probabilities
 $\hat f(x)\in[0,1]^K$, where $\hat f(x)_j$ denotes the
 estimated probability of observation $x$ belonging to class $j$.
 
-To construct prediction sets, we introduce an additional calibration dataset
+To construct prediction sets, we use a separate calibration dataset
 $\mathcal D_{\mathrm{cal}}=\{(X_i,Y_i)\}_{i=1}^n$,
 which has not been used during the training stage.
 The reason for introducing a separate calibration dataset
@@ -272,7 +276,6 @@ prediction sets when we are more confident in our predictions and larger ones wh
 \label{fig:conformal}
 \end{figure}
 
-\clearpage
 \subsection{Theorem and Proof of the Coverage Property}
 \label{sec:proof}
 \begingroup
@@ -1556,7 +1559,7 @@ a larger global calibration threshold as
 \begin{table}[H]
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
 \textbf{Model}
@@ -1665,44 +1668,71 @@ Mondrian conformal prediction.
 
 \clearpage
 \section{Conclusion}
-Our results illustrate why it is useful to report classification
-accuracy, empirical coverage and average prediction set size together.
-For example, when the reasoning budget increases from $2048$ to $4096$
-for Qwen3.5-9B on English questions, the model answers more questions
-correctly, yet the average single-rollout LAC set grows from $2.23$ to
-$2.35$ options. At the same target coverage, averaging the probabilities
-from eight rollouts at $B=4096$ gives a smaller average set of $1.50$
-options.
+In this project, we studied the theoretical foundations
+of conformal prediction and explored its applications
+in uncertainty quantification and benchmarking of
+large language models. Our experiments demonstrate that classification accuracy
+alone is insufficient for assessing the reliability of
+model predictions. In particular, we observed that an
+improvement in classification accuracy can be accompanied
+by an increase in the average prediction set size.
+This highlights the importance of considering not only
+how often a model predicts correctly but also the
+uncertainty associated with its predictions.
 
-The choice of calibration data also affects how these results should
-be interpreted. A single threshold can yield coverage close to $90\%$
-overall while leaving some disciplines well below that level.
-Calibrating within each discipline brings its empirical coverage
-closer to the target, although this can require larger prediction sets.
-In the matched English--Armenian comparison, calibrating separately
-for Core STEM and the remaining disciplines reduces the Core STEM gap
-for the three larger models, while the gap increases for Qwen3.5-0.8B.
-These findings concern the models and questions studied here. Whether
-particular features of the Armenian wording contribute to the
-remaining differences is an open question.
+While the coverage guarantee of conformal prediction
+does not depend on the predictive power of the
+underlying model, the informativeness of the resulting
+prediction sets does. Our experiments showed that
+averaging probabilities across multiple reasoning
+rollouts reduces the influence of individual
+overconfident predictions and allows smaller models
+to achieve prediction set sizes comparable to, or even
+smaller than, those of considerably larger models.
 
-There are several limitations to our study. First,
-our experiments are restricted to models from the
-Qwen3.5 family. Although we consider models of
-different sizes, it would be interesting to check
-whether similar results hold for other model families.
-Second, while the conformal prediction framework is
-applicable to both discrete and continuous response
-variables, our empirical analysis is limited to the
-discrete case, specifically multiple-choice questions.
+Another important observation concerns the choice of
+calibration data. Through our empirical analysis,
+we demonstrated that achieving the desired coverage
+level overall does not necessarily imply achieving
+it within individual groups of observations.
+Furthermore, our experiments under distribution shifts
+illustrated the importance of the exchangeability
+assumption in practice.
 
-As directions for future research, we could extend
-our analysis to other model families, such as a specialized Armenian LLM,
-and prediction tasks involving continuous response variables.
-It would also be interesting to investigate how
-linguistic factors, such as the use of specialized
-terminology in Armenian, contribute to the observed
-differences across academic disciplines.
+The comparative analysis of English and Armenian
+questions revealed that differences in prediction set
+size between the two can arise not only from
+differences in the probabilities estimated by the models
+but also from differences in their calibration thresholds.
+For the three larger models, applying Mondrian conformal
+prediction substantially reduced the difference in
+average prediction set size within Core STEM, without
+modifying the underlying models.
+
+There are several limitations to our project.
+Although we considered models of different sizes,
+our experiments were restricted to a single model
+family, Qwen3.5. Moreover, while conformal prediction
+is applicable to both discrete and continuous response
+variables, our empirical analysis was limited to
+multiple-choice classification problems. As directions
+for future research, it would be interesting to extend
+our analysis to other model families and regression
+tasks.
+
+Overall, this project shows how conformal prediction
+can complement conventional approaches to benchmarking
+large language models, providing a statistically grounded
+framework for evaluating not only their predictive power
+but also the reliability and uncertainty of their predictions.
+
+\section*{Code and Data Availability}
+\addcontentsline{toc}{section}{Code and Data Availability}
+
+The source code, experimental data and analysis results
+used in this project are available in the following
+GitHub repository:
+\url{https://github.com/Artashes19/CP-Project}.
 
 \section*{Acknowledgements}
 \addcontentsline{toc}{section}{Acknowledgements}
@@ -1710,9 +1740,7 @@ We thank our instructor, Dr.~Michael Poghosyan, for teaching the
 Applied Statistics course and for the opportunity to explore
 conformal prediction through this project. We also thank Yerevan
 State University for providing access to its computing cluster,
-which enabled us to run our experiments.
-
-We used AI assistants to help revise the manuscript for clarity and
+which enabled us to run our experiments. We also acknowledge use of AI assistants to help revise the manuscript for clarity and
 grammar, verify reported values against the analysis results, and
 update selected analyses and figures.
 
