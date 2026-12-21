@@ -1,0 +1,714 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Madrid}
+\usepackage{amsmath,amssymb,booktabs,tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+% The palette and 16:9 layout of the original presentation.
+\definecolor{ink}{HTML}{292438}
+\definecolor{accent}{HTML}{4D1753}
+\definecolor{softaccent}{HTML}{F4ECF4}
+\definecolor{muted}{HTML}{71677A}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\usecolortheme[named=accent]{structure}
+\setbeamercolor{frametitle}{fg=white,bg=accent}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamercolor{block title}{fg=accent,bg=softaccent}
+\setbeamercolor{block body}{fg=ink,bg=softaccent!45!white}
+\setbeamertemplate{blocks}[rounded][shadow=false]
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=9mm,text margin right=9mm}
+
+% Number the content slides, rather than the title page.
+\setbeamercolor{slide footer}{fg=accent,bg=softaccent!70!white}
+\setbeamerfont{slide footer}{size=\scriptsize,series=\mdseries}
+\setbeamertemplate{footline}{%
+  \leavevmode
+  {\color{accent!25}\hrule height 0.35pt}%
+  \begin{beamercolorbox}[wd=\paperwidth,ht=2.65ex,dp=1.3ex,
+      leftskip=9mm,rightskip=9mm]{slide footer}%
+    \usebeamerfont{slide footer}\insertsectionhead\hfill
+    \insertframenumber\,/\,\inserttotalframenumber
+  \end{beamercolorbox}%
+}
+\setlength{\tabcolsep}{5pt}
+\newcommand{\Ytest}{Y_{\mathrm{test}}}
+\newcommand{\Xtest}{X_{\mathrm{test}}}
+\newcommand{\stest}{s_{\mathrm{test}}}
+\newcommand{\coverage}{\mathbb P(\Ytest\in C(\Xtest))}
+\newcommand{\sourceAB}{\hfill{\scriptsize\color{muted}%
+  \href{https://doi.org/10.1561/2200000101}{Angelopoulos and Bates (2023)}}}
+\title[Conformal Prediction]{Conformal Prediction and Uncertainty Quantification}
+\subtitle{An Application to Large Language Models}
+\author{Artashes Mkrtchyan \quad Anahit Yeghiazaryan}
+\institute[YSU]{Instructor: Dr. Michael Poghosyan\\[0.4em]
+Applied Statistics\\Yerevan State University}
+\date{December 22nd, 2026}
+
+\begin{document}
+\begin{frame}[plain,noframenumbering]
+  \titlepage
+\end{frame}
+
+\section{Introduction}
+
+\begin{frame}{Point Predictions vs. Prediction Sets}
+Consider the predictions of a classification model for two different observations.
+
+\medskip
+\begin{table}
+\centering
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\linewidth}{@{}lccc>{\centering\arraybackslash}X>{\centering\arraybackslash}X@{}}
+\toprule
+\textbf{Data} & $P(A)$ & $P(B)$ & $P(C)$
+& \textbf{Point prediction} & \textbf{Intuitive prediction set} \\
+\midrule
+Sample 1 & \textcolor{accent}{\bfseries 0.97} & 0.02 & 0.01 & $A$ & $\{A\}$ \\
+Sample 2 & \textcolor{accent}{\bfseries 0.36} & 0.32 & 0.32 & $A$ & $\{A,B,C\}$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In both cases, the model outputs the same point prediction, namely class $A$.
+However, the uncertainty associated with the two predictions is clearly different.
+
+\medskip
+\begin{block}{}
+\centering\bfseries
+How can we construct such prediction sets in a statistically rigorous manner?
+\end{block}
+\end{frame}
+
+\begin{frame}{Naive Methods for Constructing Prediction Sets}
+Let $p_j$ denote the estimated probability of class $j$, where
+$j=1,\ldots,K$ and $K$ is the number of possible classes.
+
+\medskip
+\begin{block}{1. Select classes above a predefined threshold}
+Include all classes whose estimated probabilities exceed a chosen
+threshold, for example $p_j>0.25$.
+\end{block}
+\begin{block}{2. Accumulate the estimated probabilities}
+Rank the classes in decreasing order of probability and include them
+until their cumulative probability reaches a desired level, say $90\%$.
+\end{block}
+
+\medskip
+The reliability of the resulting sets depends on the model and its
+estimated probabilities. Accumulating $90\%$ of the estimated
+probability mass does not itself ensure $90\%$ coverage.
+\end{frame}
+
+\section{Conformal Prediction}
+
+\begin{frame}{What Does Conformal Prediction Offer?}
+For a user-specified miscoverage level $\alpha\in(0,1)$,
+conformal prediction constructs prediction sets satisfying
+\begin{block}{Coverage guarantee}
+\[
+  \mathbb P\bigl(\Ytest\in C(\Xtest)\bigr)\geq 1-\alpha .
+\]
+\end{block}
+Here, $C(\Xtest)$ denotes the prediction set for a new observation
+$\Xtest$, and $\Ytest$ is its true response.
+
+\medskip
+\begin{itemize}
+  \item Under i.i.d.\ (hence exchangeable) calibration and test observations
+  and a fixed score function, no parametric distributional assumptions are needed.
+  \item Provides a coverage guarantee regardless of the predictive power
+  of the underlying model.
+  \item Is model-agnostic and can be used even with black-box models.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{The Conformal Prediction Framework: Notation}
+Consider the discrete case, where a pretrained model $\hat f$
+aims to classify observations into $K$ possible classes,
+$\mathcal Y=\{1,\ldots,K\}$.
+
+\medskip
+\begin{tabularx}{\textwidth}{@{}>{\bfseries}p{.24\textwidth}X@{}}
+\toprule
+Input and response
+& $X$: feature vector; $Y$: true class label.\\[3pt]
+& $x$: a given input; $y$: a candidate class.\\
+\midrule
+Model output
+& $\hat f(x)\in[0,1]^K$, with $\displaystyle\sum_{y\in\mathcal Y}\hat f(x)_y=1$.\\[5pt]
+& $\hat f(x)_y$ denotes the estimated probability
+that observation $x$ belongs to class $y$.\\
+\bottomrule
+\end{tabularx}
+
+\medskip
+\begin{block}{Calibration data}
+$\mathcal D_{\mathrm{cal}}=\{(X_i,Y_i)\}_{i=1}^n$, where $n$ is the
+number of calibration observations.
+\end{block}
+\end{frame}
+
+\begin{frame}{The Conformal Prediction Framework}
+\centering
+% Keep the paper's original figure if it exists beside this source.
+% The vector diagram below makes this source compile without external images.
+\IfFileExists{conformal-framework.png}{%
+  \includegraphics[width=.90\linewidth,height=.57\textheight,keepaspectratio]{conformal-framework.png}%
+}{%
+\begin{tikzpicture}[
+  font=\small,
+  nodebox/.style={draw=accent,rounded corners=1.5pt,minimum width=3.6cm,
+    minimum height=10mm,align=center,inner sep=4pt,fill=white},
+  output/.style={nodebox,fill=softaccent},
+  flow/.style={-{Stealth[length=2.3mm]},draw=accent,line width=.75pt}
+]
+\node[nodebox] (train) at (0,0) {Training data\\ $\mathcal D_{\mathrm{train}}$};
+\node[nodebox] (cal) at (4.6,0) {Calibration data\\ $\mathcal D_{\mathrm{cal}}=\{(X_i,Y_i)\}_{i=1}^{n}$};
+\node[nodebox] (test) at (9.2,0) {Test input\\ $\Xtest$};
+\node[output] (model) at (0,-1.85) {Fitted model\\ $\hat f$};
+\node[output] (threshold) at (4.6,-1.85) {Calibration threshold\\ $\hat q$};
+\node[output,minimum width=4.0cm] (set) at (4.6,-3.9)
+ {Prediction set\\ $C(\Xtest)$};
+\draw[flow] (train) -- (model);
+\draw[flow] (cal) -- (threshold);
+\draw[flow] (model) -- (threshold);
+\draw[flow] (threshold) -- (set);
+\draw[flow] (model.south) |- (set.west);
+\draw[flow] (test.south) |- (set.east);
+\end{tikzpicture}%
+}
+
+\medskip
+\raggedright
+The calibration dataset has not been used during training.
+Using training data for calibration may lead us to underestimate
+the uncertainty associated with new predictions.
+\end{frame}
+
+\begin{frame}{Step 1. Define the Score Function}
+To perform the calibration step, we first define the nonconformity score
+\[
+  \boxed{s(x,y)=1-\hat f(x)_y.}
+\]
+
+\smallskip
+For each observation $(X_i,Y_i)$ in the calibration dataset,
+we compute the score corresponding to its \textbf{true class}:
+\[
+  s_i=s(X_i,Y_i)=1-\hat f(X_i)_{Y_i},
+  \qquad i=1,\ldots,n.
+\]
+
+\begin{block}{Interpretation}
+Intuitively, $s_i$ measures how uncertain the model is about the true
+class $Y_i$. The lower the estimated probability assigned to the true
+class, the higher the conformal score.
+\end{block}
+\end{frame}
+
+\begin{frame}{Step 2. Determine the Calibration Threshold}
+Given the desired coverage level $1-\alpha$, let
+\[
+  k=\lceil(n+1)(1-\alpha)\rceil.
+\]
+Order the calibration scores as
+\[
+  s_{(1)}\leq s_{(2)}\leq\cdots\leq s_{(n)}.
+\]
+
+\medskip
+We define the calibration threshold as
+\[
+  \boxed{
+  \hat q=\begin{cases}
+      s_{(k)}, & k\leq n,\\
+      +\infty, & k>n.
+  \end{cases}}
+\]
+
+When $k\leq n$, this is the empirical quantile at level $k/n$,
+i.e. the $k$-th order statistic of the calibration scores.
+\end{frame}
+
+\begin{frame}{Step 3. Construct the Prediction Set}
+For a new test observation $\Xtest$, compute the score
+$s(\Xtest,y)$ for each possible class $y\in\mathcal Y$.
+
+\medskip
+\begin{align*}
+C(\Xtest)
+&=\{y\in\mathcal Y:s(\Xtest,y)\leq\hat q\}\\[3pt]
+&=\{y\in\mathcal Y:1-\hat f(\Xtest)_y\leq\hat q\}\\[3pt]
+&=\{y\in\mathcal Y:\hat f(\Xtest)_y\geq 1-\hat q\}.
+\end{align*}
+
+\begin{block}{}
+The prediction set includes all classes with sufficiently high
+estimated probabilities, with the threshold determined using the
+calibration data.
+\end{block}
+
+\medskip
+Note that the true test label $\Ytest$ is not required
+when constructing the prediction set.
+\end{frame}
+
+\begin{frame}{Example: Constructing Prediction Sets}
+Suppose $n=9$ and $\alpha=0.2$, so the desired coverage level
+is $80\%$ and $k=\lceil10(0.8)\rceil=8$.
+
+\smallskip
+\textbf{Calibration data:} $\mathcal D_{\mathrm{cal}}=\{(X_i,Y_i)\}_{i=1}^9$.
+
+{\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.17}
+\begin{tabularx}{\linewidth}{@{}l*{9}{>{\centering\arraybackslash}X}@{}}
+\toprule
+Observation $i$ & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 \\
+\midrule
+True-class probability $\hat f(X_i)_{Y_i}$
+& 0.79 & 0.56 & 0.97 & 0.30 & 0.86 & 0.09 & 0.42 & 0.90 & 0.70 \\
+Conformal score $s_i=1-\hat f(X_i)_{Y_i}$
+& 0.21 & 0.44 & 0.03 & 0.70 & 0.14 & 0.91 & 0.58 & 0.10 & 0.30 \\
+\bottomrule
+\end{tabularx}
+}
+
+\smallskip
+\textbf{Ordered scores:}\enspace
+$0.03,\ 0.10,\ 0.14,\ 0.21,\ 0.30,\ 0.44,\ 0.58,\
+\underbrace{\textcolor{accent}{0.70}}_{s_{(8)}=\hat q},\ 0.91$.
+
+\smallskip
+\textbf{Test data:} Include each class with estimated probability
+at least $1-\hat q=0.30$.
+
+\smallskip
+{\small\centering
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{@{}lcccl@{}}
+\toprule
+Test input & $P(A)$ & $P(B)$ & $P(C)$ & $C(x)$ \\
+\midrule
+Sample 1 & 0.97 & 0.02 & 0.01 & $\{A\}$ \\
+Sample 2 & 0.36 & 0.32 & 0.32 & $\{A,B,C\}$ \\
+\bottomrule
+\end{tabular}\par}
+\end{frame}
+
+\begin{frame}{Theorem: Coverage Property}
+\begin{block}{Assumptions}
+\begin{itemize}
+  \item $(X_1,Y_1),\ldots,(X_n,Y_n)$ and $(\Xtest,\Ytest)$ are i.i.d.\ (hence exchangeable).
+  \item For a fixed score function $s$, let $s_i=s(X_i,Y_i)$ and
+  $\stest=s(\Xtest,\Ytest)$.
+  \item All $n+1$ scores are almost surely distinct, with
+  $s_{(1)}<\cdots<s_{(n)}$.
+\end{itemize}
+\end{block}
+For any $\alpha\in(0,1)$, using the calibration threshold $\hat q$
+from Step 2 and the prediction set $C(\Xtest)$ from Step 3, we have
+\[
+  \boxed{1-\alpha\leq\coverage\leq 1-\alpha+\frac{1}{n+1}.}
+\]
+\smallskip
+The lower bound remains valid even in the presence of ties, while the
+upper bound need not hold in that case.
+
+\medskip
+\sourceAB
+\end{frame}
+
+\section{Proof of the Coverage Property}
+
+\begin{frame}{Proof. Case 1}
+\setlength{\abovedisplayskip}{5pt}
+\setlength{\belowdisplayskip}{5pt}
+\setlength{\abovedisplayshortskip}{4pt}
+\setlength{\belowdisplayshortskip}{4pt}
+Depending on the choice of $\alpha$, we consider two cases.
+
+\smallskip
+\textbf{Case 1.} $\displaystyle\alpha<\frac{1}{n+1}$. Note that
+\[
+(n+1)(1-\alpha)>
+(n+1)\left(1-\frac{1}{n+1}\right)=n.
+\]
+Hence, $\lceil(n+1)(1-\alpha)\rceil>n$, and by definition,
+$\hat q=+\infty$. Thus,
+\[
+C(\Xtest)=\{y:s(\Xtest,y)\leq+\infty\}=\mathcal Y,
+\]
+where $\mathcal Y$ denotes the whole response space.
+Therefore, $\coverage=1$.
+
+Since $\alpha<\frac{1}{n+1}$, we have
+$-\alpha+\frac{1}{n+1}>0$, which implies
+$1-\alpha+\frac{1}{n+1}>1$.
+Combining these inequalities, we obtain
+\[
+  \boxed{1-\alpha\leq\coverage=1<1-\alpha+\frac{1}{n+1}.}
+\]
+Thus, both bounds hold in this case.
+\end{frame}
+
+\begin{frame}{Proof. Case 2: The Coverage Event}
+\textbf{Case 2.} $\displaystyle\alpha\geq\frac{1}{n+1}$.
+
+\medskip
+By the definition of the prediction set,
+the following two events are equivalent:
+\[
+\{\Ytest\in C(\Xtest)\}=\{\stest\leq\hat q\}.
+\]
+Substituting $\hat q=s_{(k)}$, where
+$k=\lceil(n+1)(1-\alpha)\rceil\leq n$, we obtain
+\[
+  \boxed{\{\Ytest\in C(\Xtest)\}
+  =\{\stest\leq s_{(k)}\}.}
+\]
+
+\medskip
+Since the calibration and test observations are i.i.d.\ and we apply the
+same fixed score function to each of them, the resulting scores are
+also i.i.d.\ (hence exchangeable).
+\end{frame}
+
+\begin{frame}{Proof. Case 2: The Rank of the Test Score}
+The $n$ ordered calibration scores
+$s_{(1)}<s_{(2)}<\cdots<s_{(n)}$ divide the real line into $n+1$ intervals.
+Since all scores are i.i.d.\ (hence exchangeable) and almost surely
+distinct, $\stest$ is equally likely to fall into any of these intervals,
+with probability $\frac{1}{n+1}$.
+
+\medskip
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  % Schematic: equal probability of rank positions, not equal score distances.
+  \fill[softaccent] (-.2,-.32) rectangle (7.0,.62);
+  \draw[-{Stealth[length=2mm]},line width=.8pt,ink] (-.4,0) -- (12.0,0);
+  \foreach \x/\lab in {1.2/{s_{(1)}},3.2/{s_{(2)}},7.0/{s_{(k)}},10.45/{s_{(n)}}}{
+     \draw[ink,thick] (\x,-.10)--(\x,.10);
+     \fill[accent] (\x,0) circle(1.4pt);
+     \node[below=3pt] at (\x,0) {$\lab$};
+  }
+  \node at (5.15,.12) {$\cdots$};
+  \node at (8.75,.12) {$\cdots$};
+  \draw[accent,dashed,line width=.8pt] (7,-.7)--(7,.85);
+  \node[above,font=\small\bfseries,text=accent] at (3.4,.60)
+    {First $k$ intervals};
+  \node[above,font=\small,text=muted] at (9.4,.60)
+    {Remaining intervals};
+\end{tikzpicture}
+\end{center}
+
+\medskip
+The event $\stest\leq s_{(k)}$ occurs if and only if the test score
+falls into one of the first $k$ intervals. Hence, over both
+the calibration and test scores,
+\[
+  \boxed{\mathbb P(\stest\leq s_{(k)})=\frac{k}{n+1}.}
+\]
+\end{frame}
+
+\begin{frame}{Proof. Case 2: Deriving Both Bounds}
+Therefore,
+\begin{align*}
+  \coverage&=\mathbb P(\stest\leq s_{(k)})\\
+  &=\frac{k}{n+1}
+  =\frac{\lceil(n+1)(1-\alpha)\rceil}{n+1}.
+\end{align*}
+Using $x\leq\lceil x\rceil<x+1$ and substituting
+$x=(n+1)(1-\alpha)$, we get
+\begin{align*}
+1-\alpha=\frac{(n+1)(1-\alpha)}{n+1}
+&\leq\frac{\lceil(n+1)(1-\alpha)\rceil}{n+1}\\
+&<\frac{(n+1)(1-\alpha)+1}{n+1}
+=1-\alpha+\frac{1}{n+1}.
+\end{align*}
+
+\begin{block}{Combining the two cases}
+\[
+  \boxed{1-\alpha\leq\coverage
+  \leq 1-\alpha+\frac{1}{n+1}.}
+  \qquad\square
+\]
+\end{block}
+\end{frame}
+
+\section{Extensions of Conformal Prediction}
+
+\begin{frame}{Generalization of Conformal Prediction}
+The same framework applies to non-discrete responses by choosing an
+appropriate score function.
+
+\medskip
+\begin{columns}[c,onlytextwidth]
+\begin{column}{.54\textwidth}
+\textbf{Regression example.} For $Y\in\mathbb R$,
+let $\hat f(x)$ be the point prediction and define
+\[
+  s(x,y)=|y-\hat f(x)|.
+\]
+Compute $\hat q$ as before.
+\begin{align*}
+C(\Xtest)
+&=\{y:|y-\hat f(\Xtest)|\leq\hat q\}\\
+&=[\hat f(\Xtest)-\hat q,\,
+\hat f(\Xtest)+\hat q].
+\end{align*}
+\end{column}
+\begin{column}{.43\textwidth}
+\centering
+\begin{tikzpicture}[x=.94cm,y=1.08cm,font=\scriptsize]
+  \fill[softaccent] (0.25,1.50)
+  plot[domain=.25:5.25,samples=80] (\x,{.93+.42*sin(64*\x)+.12*\x+.42})
+  -- plot[domain=5.25:.25,samples=80] (\x,{.93+.42*sin(64*\x)+.12*\x-.42})
+  -- cycle;
+  \draw[accent!55,dashed,line width=.65pt]
+  plot[domain=.25:5.25,samples=80] (\x,{.93+.42*sin(64*\x)+.12*\x+.42});
+  \draw[accent!55,dashed,line width=.65pt]
+  plot[domain=.25:5.25,samples=80] (\x,{.93+.42*sin(64*\x)+.12*\x-.42});
+  \draw[accent,line width=1.2pt]
+  plot[domain=.25:5.25,samples=80] (\x,{.93+.42*sin(64*\x)+.12*\x});
+  \draw[-{Stealth[length=2mm]},ink] (0,0)--(5.6,0) node[right] {$x$};
+  \draw[-{Stealth[length=2mm]},ink] (0,0)--(0,2.35) node[above] {$y$};
+  \pgfmathsetmacro{\pred}{.93+.42*sin(64*3.70)+.12*3.70}
+  \draw[muted,dotted,thick] (3.7,0)--(3.7,{\pred+.42});
+  \draw[accent,very thick,{Stealth[length=1.5mm]}-{Stealth[length=1.5mm]}]
+      (3.7,{\pred-.42})--(3.7,{\pred+.42});
+  \fill[accent] (3.7,\pred) circle(1.9pt);
+  \node[below=2pt] at (3.7,0) {$\Xtest$};
+  \node[above right,accent] at (3.72,{\pred+.42}) {$C(\Xtest)$};
+  \node[above,accent] at (1.55,{.93+.42*sin(64*1.55)+.12*1.55+.12}) {$\hat f(x)$};
+\end{tikzpicture}
+
+{\scriptsize\color{muted}Illustrative regression prediction band}
+\end{column}
+\end{columns}
+
+\medskip
+\begin{block}{Coverage guarantee}
+Under the same assumptions, $\mathbb P(\Ytest\in C(\Xtest))\geq1-\alpha$.
+\end{block}
+\end{frame}
+
+\begin{frame}{Calibration-Conditional Coverage}
+The coverage guarantee is marginal: both the calibration dataset
+and the test observation are treated as random.
+
+\medskip
+In practice, we usually fix a single calibration dataset
+$\mathcal D_{\mathrm{cal}}$ and use the resulting $\hat q$ for multiple
+test observations. The coverage conditional on this dataset is
+\[
+  P_{\mathrm{cal}}=
+  \mathbb P\bigl(\Ytest\in C(\Xtest)\mid\mathcal D_{\mathrm{cal}}\bigr).
+\]
+
+Under i.i.d.\ observations and almost surely distinct scores,
+\[
+  \boxed{P_{\mathrm{cal}}\sim\mathrm{Beta}(n+1-l,l)},
+  \qquad l=\lfloor(n+1)\alpha\rfloor,\quad l>0.
+\]
+
+\begin{block}{Effect of calibration sample size}
+As $n$ increases, $P_{\mathrm{cal}}$ becomes more concentrated around
+$1-\alpha$. A finite test set introduces additional sampling variability.
+\end{block}
+{\scriptsize If $l=0$, $\hat q=+\infty$ and $P_{\mathrm{cal}}=1$ almost surely.\hfill
+\color{muted}Angelopoulos and Bates (2023)}
+\end{frame}
+
+\begin{frame}{Group-Conditional Coverage and Mondrian CP}
+A single calibration threshold guarantees coverage for the data as a
+whole, but coverage may differ considerably across subgroups.
+
+\smallskip
+\begin{center}
+\begin{tikzpicture}[font=\small,
+  groupbox/.style={draw=accent,rounded corners=1.5pt,align=center,minimum width=3.2cm,minimum height=.95cm,fill=softaccent}]
+  \node[groupbox] (g1) at (0,0) {Group 1\\ $98\%$ coverage};
+  \node[groupbox] (g2) at (4,0) {Group 2\\ $82\%$ coverage};
+  \node[draw=accent,rounded corners=1.5pt,align=center,minimum width=3.2cm,minimum height=.95cm] (all) at (8.2,0) {Overall\\ $90\%$ coverage};
+  \node[accent] at (2,0) {$+$};
+  \draw[-{Stealth[length=2mm]},accent] (5.65,0)--(6.5,0);
+  \node[above=2pt,font=\scriptsize,text=muted] at (2,.5) {Illustrative, equally sized groups};
+\end{tikzpicture}
+\end{center}
+
+\textbf{Mondrian conformal prediction.} For predefined groups $g=G(x)$,
+partition the calibration data and compute a separate threshold
+$\hat q_g$ within each group:
+\[
+ C_{\mathrm{Mond}}(\Xtest)=
+ \{y:s(\Xtest,y)\leq\hat q_g\},
+ \qquad g=G(\Xtest).
+\]
+Under exchangeability within each group, we have
+\[
+ \boxed{\mathbb P(\Ytest\in C_{\mathrm{Mond}}(\Xtest)
+ \mid G(\Xtest)=g)\geq 1-\alpha.}
+\]
+\end{frame}
+
+\section{Experimental Setup}
+
+\begin{frame}{Models and Reasoning Budgets}
+We evaluate four pretrained Qwen3.5 models with different numbers
+of parameters (in billions).
+
+\smallskip
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model} & 0.8B & 4B & 9B & 27B \\
+\midrule
+Rollouts ($M$, thinking mode) & 8 & 8 & 16 & 8 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\smallskip
+\textbf{Reasoning budget $B$:} maximum number of chain-of-thought tokens.
+\[
+ B\in\{0,256,512,1024,2048,4096\}.
+\]
+\begin{itemize}
+  \item $B=0$: non-thinking mode, with one deterministic inference pass ($M=1$).
+  \item $B>0$: thinking mode, with $M$ independent reasoning traces (rollouts).
+\end{itemize}
+
+\smallskip
+Unfinished reasoning traces are truncated at $B$ tokens.
+\end{frame}
+
+\begin{frame}{Datasets}
+We consider multiple-choice questions from the MMLU-Pro (English)
+and ArmBench-LLM (Armenian) benchmarks, covering 14 academic disciplines.
+
+\smallskip
+\begin{center}
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l>{\centering\arraybackslash}X>{\centering\arraybackslash}X@{}}
+\toprule
+ & \textbf{English} & \textbf{Armenian} \\
+\midrule
+Number of questions & 3,794 & 994 \\
+Average valid answer options & 9.44 & 9.48 \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\smallskip
+\begin{columns}[T,onlytextwidth]
+\begin{column}{.48\textwidth}
+\begin{block}{Balanced English dataset}
+$2,800$ questions ($200$ per discipline), with $100$ calibration and
+$100$ test observations per discipline in the subgroup experiment.
+\end{block}
+\end{column}
+\begin{column}{.48\textwidth}
+\begin{block}{Matched English--Armenian dataset}
+$994$ matched question pairs across the two languages,
+with the same option counts and correct labels.
+\end{block}
+\end{column}
+\end{columns}
+
+\medskip
+The two English pools are disjoint, allowing us to study language
+shift without question overlap between calibration and test data.
+\end{frame}
+
+\begin{frame}{Extraction of Answer Probabilities}
+To construct prediction sets, we need the estimated probabilities of
+the valid answer options for every question.
+
+\medskip
+\begin{center}
+\begin{tikzpicture}[font=\small,
+ b/.style={draw=accent,rounded corners=1.5pt,align=center,minimum height=1cm,fill=softaccent,inner sep=4pt},
+ a/.style={-{Stealth[length=2mm]},accent,line width=.8pt}]
+ \node[b,minimum width=2.25cm] (q) {Question $x$};
+ \node[b,minimum width=3.2cm,right=6mm of q] (cot) {Chain of thought\\ (up to $B$ tokens)};
+ \node[b,minimum width=2.5cm,right=6mm of cot] (cue) {\texttt{</think>}\\\texttt{Answer:}};
+ \node[b,minimum width=2.55cm,right=6mm of cue] (prob) {Next-token\\ probabilities};
+ \draw[a] (q)--(cot);
+ \draw[a] (cot)--(cue);
+ \draw[a] (cue)--(prob);
+\end{tikzpicture}
+\end{center}
+
+\smallskip
+If reasoning reaches the budget limit, we use a fixed instruction to
+close the chain of thought. In non-thinking mode, we prompt for the
+answer directly.
+
+\medskip
+Extract the probabilities of answer letters A--J. For a question with
+$K_i$ valid options, restrict the probabilities to those options and
+renormalize them to sum to $1$:
+\[
+  \hat f(x)_y=\frac{p_y}{\sum_{j=1}^{K_i}p_j},
+  \qquad y=1,\ldots,K_i,
+\]
+where $p_j$ is the extracted next-token probability of option $j$.
+\end{frame}
+
+\begin{frame}{Choice of Score Functions: Single Rollout}
+Let $p_y=\hat f(x)_y$ be the estimated probability of class $y$.
+Different score functions can yield different set sizes at the same coverage level.
+
+\medskip
+\textbf{1. Least Ambiguous Set-Valued Classifier (LAC)}
+\[
+ s_{\mathrm{LAC}}(x,y)=-\log p_y.
+\]
+Same score ordering as $1-p_y$, but more stable for very small probabilities.
+
+\medskip
+\textbf{2. Adaptive Prediction Sets (APS)}
+
+Sort the probabilities in descending order $p_{(1)}\geq\cdots\geq p_{(K)}$,
+and let $r(y)$ denote the rank of class $y$.
+\[
+ s_{\mathrm{APS}}(x,y)=\sum_{j=1}^{r(y)}p_{(j)},
+ \qquad
+ s_{\mathrm{randAPS}}(x,y)=\sum_{j=1}^{r(y)-1}p_{(j)}+U p_{(r(y))},
+\]
+APS accumulates probability mass up to class $y$.
+For randomized APS, draw $U\sim\mathrm{Uniform}(0,1)$ independently per observation.
+\end{frame}
+
+\begin{frame}{Choice of Score Functions: Multiple Rollouts}
+Let $p_y^{(m)}$ be the estimated probability of class $y$ from
+rollout $m$, for $m=1,\ldots,M$.
+
+\smallskip
+\textbf{3. Hard $M$-Rollout Voting}
+\[
+ s_{\mathrm{vote}}(x,y)=
+ 1-\frac{1}{M}\sum_{m=1}^M
+ \mathbf{1}\!\left\{\arg\max_k p_k^{(m)}=y\right\}.
+\]
+Only $M+1$ distinct score values are possible, so ties may occur.
+Randomized voting adds independent noise $\varepsilon\sim\mathrm{Uniform}(0,10^{-6})$.
+
+\medskip
+\textbf{4. Marginalized Softmax}
+\[
+ \hat f_{\mathrm{marg}}(x)_y=\frac{1}{M}\sum_{m=1}^M p_y^{(m)},
+ \qquad
+ s_{\mathrm{marg}}(x,y)=-\log\hat f_{\mathrm{marg}}(x)_y.
+\]
+Average the probability vectors across rollouts rather than taking votes.
+
+\smallskip
+\textbf{Evaluation measures:} accuracy, coverage and average set size.
+\end{frame}
+
+\end{document}

@@ -1,0 +1,30 @@
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{Pittsburgh}
+\usepackage{booktabs}
+\definecolor{accent}{HTML}{8A522D}
+\usecolortheme[named=accent]{structure}
+\setbeamertemplate{navigation symbols}{}
+\title[Conformal Prediction]{Conformal Prediction and Uncertainty Quantification}
+\subtitle{How many answers should a language model keep?}
+\author[Martirosyan, Mkrtchyan, Yeghiazaryan]{Boris Martirosyan \quad Artashes Mkrtchyan \quad Anahit Yeghiazaryan}
+\institute[YSU]{Yerevan State University}
+\date{December 2026}
+\begin{document}
+\begin{frame}\titlepage\end{frame}
+\section{Results}
+\begin{frame}{Averaging eight runs narrowed the answer set}
+\small Qwen3.5-9B on English questions at a 90\% coverage target.
+\medskip
+\begin{center}
+\begin{tabular}{rlr}\toprule
+Tokens per run & Probabilities used & Mean options kept\\\midrule
+2,048 & Single run & 2.23\\
+4,096 & Single run & 2.35\\
+4,096 & Average of eight runs & \textbf{1.50}\\\bottomrule
+\end{tabular}
+\end{center}
+\begin{block}{At the same reasoning budget per run}
+Averaging eight runs reduced the prediction set by 0.85 options on average.
+\end{block}
+\end{frame}
+\end{document}

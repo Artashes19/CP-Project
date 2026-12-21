@@ -16,3 +16,8 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 .DS_Store
+
+# Beamer build artifacts
+*.nav
+*.snm
+*.vrb
